@@ -1,0 +1,86 @@
+.sable-landing {
+  --wordmark-y: 44%;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  background: #050505;
+  color: #fafafa;
+  color-scheme: dark;
+}
+
+.sable-landing__field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sable-landing__field::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(circle, #a8a4ab55 1.3px, transparent 2px) 0 0 / 9px 9px,
+    radial-gradient(circle, #d1cdd14d 1px, transparent 1.8px) 4px 4px / 18px 18px;
+  mask-image: radial-gradient(ellipse at 50% 48%, #000 18%, #000b 53%, #0005 100%);
+  content: "";
+}
+
+.sable-landing:has(.shape-waves[data-ready="true"]) .sable-landing__field::before {
+  opacity: 0;
+}
+
+.sable-landing__title {
+  position: absolute;
+  top: var(--wordmark-y);
+  left: 50%;
+  margin: 0;
+  translate: -50% -50%;
+  font: 900 min(23vw, 39svh) / 1 Arial, system-ui, sans-serif;
+  letter-spacing: -0.045em;
+  text-shadow: 0 2px 35px #050505, 0 0 80px #050505;
+}
+
+.sable-landing:has(.shape-waves[data-ready="true"]) .sable-landing__title {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sable-landing__start {
+  position: absolute;
+  top: calc(var(--wordmark-y) + min(12vw, 14.5svh) + clamp(2.35rem, 5.5vw, 4.5rem));
+  z-index: 2;
+  display: inline-flex;
+  min-height: 49px;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0 1.4rem;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #f7f7f7;
+  box-shadow: 0 8px 32px #000b;
+  color: #111;
+  font: 650 0.94rem / 1 system-ui, sans-serif;
+  text-decoration: none;
+  transition: background 160ms ease, translate 160ms ease;
+}
+
+.sable-landing__start:hover {
+  translate: 0 -2px;
+  background: #ddd9e3;
+}
+
+.sable-landing__start:focus-visible {
+  outline: 2px solid #f7f7f7;
+  outline-offset: 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sable-landing__start { transition: none; }
+}
