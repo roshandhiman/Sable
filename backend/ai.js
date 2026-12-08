@@ -78,14 +78,14 @@ function cleanHtml(raw) {
   return cleaned.trim()
 }
 
-async function openaiCall(url, key, model, messages) {
+async function openaiCall(url, key, model, messages, options) {
   const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${key}`,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ model, messages, max_tokens: 8192 })
+    body: JSON.stringify({ model, messages, max_tokens: 8192, ...options })
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
@@ -119,14 +119,14 @@ async function* sseDeltas(res, extract) {
   }
 }
 
-async function* openaiStream(url, key, model, messages, signal) {
+async function* openaiStream(url, key, model, messages, signal, options) {
   const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${key}`,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ model, messages, max_tokens: 8192, stream: true }),
+    body: JSON.stringify({ model, messages, max_tokens: 8192, ...options, stream: true }),
     signal
   })
   if (!res.ok) {
@@ -207,11 +207,11 @@ const legacyAliasMap = {
   'mistral-large': 'mistral-7b'
 }
 
-const openaiProvider = (id, label, url, keyEnv, model) => ({
+const openaiProvider = (id, label, url, keyEnv, model, options) => ({
   id,
   label,
-  fn: (m) => openaiCall(url, process.env[keyEnv], model, m),
-  stream: (m, s) => openaiStream(url, process.env[keyEnv], model, m, s)
+  fn: (m) => openaiCall(url, process.env[keyEnv], model, m, options),
+  stream: (m, s) => openaiStream(url, process.env[keyEnv], model, m, s, options)
 })
 
 const providers = [
@@ -229,6 +229,15 @@ const providers = [
   openaiProvider('openrouter-deepseek', 'DeepSeek V3 (OpenRouter)', 'https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_KEY', 'deepseek/deepseek-chat-v3-0324'),
   openaiProvider('openrouter-llama', 'Llama 3.3 70B (OpenRouter)', 'https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_KEY', 'meta-llama/llama-3.3-70b-instruct')
 ]
+
+if (process.env.ZAI_API_KEY?.trim()) {
+  const url = 'https://api.z.ai/api/paas/v4/chat/completions'
+  const options = { thinking: { type: 'disabled' } }
+  providers.push(
+    openaiProvider('glm-4.5-flash', 'GLM-4.5-Flash (Z.ai)', url, 'ZAI_API_KEY', 'glm-4.5-flash', options),
+    openaiProvider('glm-4.7-flash', 'GLM-4.7-Flash (Z.ai)', url, 'ZAI_API_KEY', 'glm-4.7-flash', options)
+  )
+}
 
 function buildMessages(history, prompt) {
   return [
