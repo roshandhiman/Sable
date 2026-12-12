@@ -1,6 +1,5 @@
-import ConstellationGrid from '@/components/ui/constellation-grid';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import LandingPage from './components/LandingPage';
+import SableEntry from './components/SableEntry';
 import Workspace from './components/Workspace';
 import ComponentsPage from './components/ComponentsPage';
 import WorksPage from './components/WorksPage';
@@ -13,8 +12,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/app" element={<ConstellationGrid />} />
+        <Route path="/app?" element={<SableEntry />} />
         <Route path="/workspace/:projectId?" element={<Workspace />} />
         <Route path="/components" element={<ComponentsPage />} />
         <Route path="/components/*" element={<ComponentsPage />} />

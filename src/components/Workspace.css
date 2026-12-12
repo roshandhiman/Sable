@@ -1761,3 +1761,14 @@
   font-size: 11px;
   white-space: nowrap;
 }
+
+.ws-modal__header h3 > svg {
+  vertical-align: -.1em;
+  margin-right: .25rem;
+}
+
+.ws-modal__gh-form label > input[type="text"] {
+  display: block;
+  width: 100%;
+  margin-top: .35rem;
+}

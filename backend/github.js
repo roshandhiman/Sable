@@ -1,173 +1,270 @@
-import path from 'path'
-import { fileURLToPath } from 'url'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import dotenv from 'dotenv'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-dotenv.config({ path: path.join(__dirname, '.env') })
+const directory = path.dirname(fileURLToPath(import.meta.url))
+dotenv.config({ path: path.join(directory, '.env') })
+dotenv.config({ path: path.join(directory, '../.env') })
 
 const GH_API = 'https://api.github.com'
+const OAUTH_COOKIE = 'sable_github_oauth'
+const SESSION_COOKIE = 'sable_github_session'
+const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
+const FLOW_ID = /^[a-f0-9-]{36}$/i
+const REPO_NAME = /^[a-z0-9_.-]{1,100}$/i
+const production = () => process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)
+const configured = () => Boolean(process.env.GITHUB_CLIENT_ID?.trim() && process.env.GITHUB_CLIENT_SECRET?.trim())
+const frontend = () => new URL(process.env.GITHUB_FRONTEND_URL || 'http://localhost:5173').origin
+const callback = () => new URL(process.env.GITHUB_REDIRECT_URI || 'http://localhost:3001/api/github/callback')
+const loopback = hostname => hostname === 'localhost' || hostname === '127.0.0.1'
 
-const frontendUrl = () => process.env.GITHUB_FRONTEND_URL || 'http://localhost:5173'
-const redirectUri = () => process.env.GITHUB_REDIRECT_URI || `http://localhost:${process.env.PORT || 3001}/github/callback`
-const redirectBack = (suffix) => `${frontendUrl()}/github/callback${suffix}`
-
-const tokenFrom = (req) => {
-  const header = req.get('authorization') || ''
-  return header.replace(/^Bearer\s+/i, '').trim()
+function allowedOrigin(value) {
+  if (value === frontend()) return value
+  try {
+    const url = new URL(value)
+    if (!production() && loopback(url.hostname) && url.protocol === 'http:' && value === url.origin) return url.origin
+  } catch {
+    return ''
+  }
+  return ''
 }
 
-const ghFetch = async (url, token, init = {}) => {
-  const res = await fetch(url, {
+function encryptionKey(purpose) {
+  return createHash('sha256').update(purpose).update('\0').update(process.env.GITHUB_CLIENT_SECRET).digest()
+}
+
+function seal(value, purpose) {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', encryptionKey(purpose), iv)
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(value)), cipher.final()])
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url')
+}
+
+function unseal(value, purpose) {
+  if (!value || typeof value !== 'string' || value.length > 3500 || !configured()) return null
+  try {
+    const bytes = Buffer.from(value, 'base64url')
+    const decipher = createDecipheriv('aes-256-gcm', encryptionKey(purpose), bytes.subarray(0, 12))
+    decipher.setAuthTag(bytes.subarray(12, 28))
+    const decoded = JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString())
+    return decoded.expires > Date.now() ? decoded : null
+  } catch {
+    return null
+  }
+}
+
+function readCookie(req, name) {
+  const cookie = (req.get('cookie') || '').split(';').map(part => part.trim()).find(part => part.startsWith(name + '='))
+  return cookie?.slice(name.length + 1)
+}
+
+function cookieOptions(path = '/api/github') {
+  return { httpOnly: true, sameSite: 'lax', secure: production() || callback().protocol === 'https:', path }
+}
+
+function sessionToken(req) {
+  return unseal(readCookie(req, SESSION_COOKIE), SESSION_COOKIE)?.token
+}
+
+function finish(res, origin, flow, error = '') {
+  const hash = new URLSearchParams({ flow, ...(error ? { error } : { connected: '1' }) })
+  return res.set('Cache-Control', 'no-store').redirect(origin + '/github/callback#' + hash)
+}
+
+function checkWriteOrigin(req, res) {
+  if (allowedOrigin(req.get('origin')) && req.is('application/json')) return true
+  res.status(403).json({ error: 'Open Sable to make changes to your GitHub connection.' })
+  return false
+}
+
+async function requestGithub(endpoint, token, init = {}) {
+  const res = await fetch(GH_API + endpoint, {
     ...init,
+    signal: AbortSignal.timeout(15000),
     headers: {
-      'Accept': 'application/vnd.github+json',
-      'Authorization': `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      Authorization: 'Bearer ' + token,
       'X-GitHub-Api-Version': '2022-11-28',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(init.headers || {})
+      ...(init.body ? { 'Content-Type': 'application/json' } : {})
     }
   })
-  const data = await res.json().catch(() => ({}))
-  return { ok: res.ok, status: res.status, data }
+  return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) }
 }
 
-const message = (data, fallback) =>
-  data?.message || data?.error_description || data?.errors?.[0]?.message || fallback
+export function githubSession(req, res) {
+  res.set('Cache-Control', 'no-store').json({ configured: configured(), connected: Boolean(sessionToken(req)) })
+}
 
-export const githubLogin = (req, res) => {
-  if (!process.env.GITHUB_CLIENT_ID || !process.env.GITHUB_CLIENT_SECRET) {
-    const err = new URLSearchParams({
-      gh_error: 'GitHub app not configured — set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in backend/.env'
-    })
-    return res.redirect(redirectBack(`#${err.toString()}`))
+export function githubLogin(req, res) {
+  const origin = allowedOrigin(req.query.origin) || frontend()
+  const flow = typeof req.query.flow === 'string' && FLOW_ID.test(req.query.flow) ? req.query.flow : ''
+  if (!configured()) return finish(res, origin, flow, 'GitHub OAuth needs a client ID and client secret in backend/.env.')
+  const redirect = callback()
+  const app = new URL(origin)
+  if (redirect.hostname !== app.hostname || (production() && redirect.protocol !== 'https:')) {
+    return finish(res, origin, flow, 'Set the GitHub callback to the same hostname as Sable.')
   }
+
+  const state = randomBytes(32).toString('base64url')
+  const verifier = randomBytes(32).toString('base64url')
   const params = new URLSearchParams({
     client_id: process.env.GITHUB_CLIENT_ID,
-    redirect_uri: redirectUri(),
+    redirect_uri: redirect.href,
     scope: 'repo read:user',
-    state: Math.random().toString(36).slice(2)
+    state,
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256'
   })
-  res.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`)
+  const maxAge = 10 * MINUTE
+  res.cookie(OAUTH_COOKIE, seal({ origin, flow, state, verifier, expires: Date.now() + maxAge }, OAUTH_COOKIE),
+    { ...cookieOptions(redirect.pathname === '/github/callback' ? '/github' : '/api/github'), maxAge })
+  return res.set('Cache-Control', 'no-store').redirect('https://github.com/login/oauth/authorize?' + params)
 }
 
-export const githubCallback = async (req, res) => {
-  const { code } = req.query
-  if (!code) return res.redirect(redirectBack('#gh_error=missing_code'))
+export async function githubCallback(req, res) {
+  const handshake = unseal(readCookie(req, OAUTH_COOKIE), OAUTH_COOKIE)
+  res.clearCookie(OAUTH_COOKIE, cookieOptions(callback().pathname === '/github/callback' ? '/github' : '/api/github'))
+  if (!handshake || req.query.state !== handshake.state) {
+    return finish(res, handshake?.origin || frontend(), handshake?.flow || '', 'Authorization expired or was invalid. Open GitHub Connect and try again.')
+  }
+  const { origin, flow, verifier } = handshake
+  if (req.query.error === 'access_denied') return finish(res, origin, flow, 'GitHub authorization was declined.')
+  if (typeof req.query.code !== 'string') return finish(res, origin, flow, 'GitHub did not return an authorization code.')
+
   try {
-    const r = await fetch('https://github.com/login/oauth/access_token', {
+    const response = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         client_id: process.env.GITHUB_CLIENT_ID,
         client_secret: process.env.GITHUB_CLIENT_SECRET,
-        code,
-        redirect_uri: redirectUri()
+        code: req.query.code,
+        code_verifier: verifier,
+        redirect_uri: callback().href
       })
     })
-    const data = await r.json()
-    if (!data.access_token) {
-      return res.redirect(redirectBack(`#gh_error=${encodeURIComponent(message(data, 'token_exchange_failed'))}`))
+    const { access_token: token, expires_in: seconds } = await response.json()
+    if (!response.ok || typeof token !== 'string' || !token) {
+      return finish(res, origin, flow, 'GitHub rejected the authorization. Check the OAuth app settings and try again.')
     }
-    res.redirect(redirectBack(`#gh_token=${encodeURIComponent(data.access_token)}`))
-  } catch (e) {
-    res.redirect(redirectBack(`#gh_error=${encodeURIComponent(e.message)}`))
+    const maxAge = Math.min(30 * DAY, Number(seconds) > 0 ? Number(seconds) * 1000 : 30 * DAY)
+    res.cookie(SESSION_COOKIE, seal({ token, expires: Date.now() + maxAge }, SESSION_COOKIE), { ...cookieOptions(), maxAge })
+    return finish(res, origin, flow)
+  } catch {
+    return finish(res, origin, flow, 'Could not reach GitHub to finish authorization. Try again.')
   }
 }
 
-export const githubUser = async (req, res) => {
-  const token = tokenFrom(req)
-  if (!token) return res.status(401).json({ error: 'Not connected to GitHub' })
-  const { ok, status, data } = await ghFetch(`${GH_API}/user`, token)
-  if (!ok) return res.status(status === 401 ? 401 : 500).json({ error: message(data, 'GitHub request failed') })
-  res.json({
-    login: data.login,
-    avatar_url: data.avatar_url,
-    name: data.name || data.login,
-    html_url: data.html_url,
-    public_repos: data.public_repos,
-    private_repos: data.total_private_repos || 0
-  })
+export function githubLogout(req, res) {
+  res.set('Cache-Control', 'no-store')
+  if (!checkWriteOrigin(req, res)) return
+  res.clearCookie(SESSION_COOKIE, cookieOptions()).json({ connected: false })
 }
 
-export const githubRepos = async (req, res) => {
-  const token = tokenFrom(req)
-  if (!token) return res.status(401).json({ error: 'Not connected to GitHub' })
-  const page = Number(req.query.page) || 1
-  const { ok, status, data } = await ghFetch(
-    `${GH_API}/user/repos?sort=updated&per_page=30&page=${page}&affiliation=owner,collaborator,organization_member`,
-    token
-  )
-  if (!ok) return res.status(status === 401 ? 401 : 500).json({ error: message(data, 'GitHub request failed') })
-  res.json({
-    repos: (Array.isArray(data) ? data : []).map(r => ({
-      name: r.name,
-      full_name: r.full_name,
-      html_url: r.html_url,
-      description: r.description,
-      private: r.private,
-      updated_at: r.updated_at,
-      default_branch: r.default_branch
-    }))
-  })
-}
-
-export const githubPush = async (req, res) => {
-  const token = tokenFrom(req)
-  if (!token) return res.status(401).json({ error: 'Not connected to GitHub' })
-
-  const { name, description, private: isPrivate, html } = req.body || {}
-  const repoName = String(name || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 100)
-
-  if (!repoName) return res.status(400).json({ error: 'Repository name is required' })
-  if (!html) return res.status(400).json({ error: 'Nothing to push' })
-
+async function githubRead(req, res, endpoint, format) {
+  res.set('Cache-Control', 'no-store')
+  const token = sessionToken(req)
+  if (!token) return res.status(401).json({ error: 'Connect GitHub to continue.' })
   try {
-    const user = await ghFetch(`${GH_API}/user`, token)
-    if (!user.ok) return res.status(401).json({ error: message(user.data, 'GitHub token is not valid') })
-    const login = user.data.login
+    const result = await requestGithub(endpoint, token)
+    if (result.status === 401) {
+      res.clearCookie(SESSION_COOKIE, cookieOptions())
+      return res.status(401).json({ error: 'GitHub authorization expired. Connect your account again.' })
+    }
+    if (!result.ok) return res.status(result.status).json({ error: result.data.message || 'GitHub request failed.' })
+    return res.json(format(result.data))
+  } catch {
+    return res.status(502).json({ error: 'GitHub is unavailable. Try again.' })
+  }
+}
 
-    const created = await ghFetch(`${GH_API}/user/repos`, token, {
-      method: 'POST',
-      body: JSON.stringify({
-        name: repoName,
-        description: description ? String(description).slice(0, 350) : 'Built with Sable',
-        private: !!isPrivate,
-        auto_init: false
+export const githubUser = (req, res) => githubRead(req, res, '/user', data => ({
+  login: data.login,
+  avatar_url: data.avatar_url,
+  name: data.name || data.login,
+  html_url: data.html_url,
+  public_repos: data.public_repos,
+  private_repos: data.total_private_repos || 0
+}))
+
+export const githubRepos = (req, res) => {
+  const page = Math.max(1, Math.trunc(Number(req.query.page)) || 1)
+  return githubRead(req, res, `/user/repos?sort=updated&per_page=30&page=${page}`, rows => ({
+    repos: rows.map(({ name, full_name, html_url, description, private: isPrivate, updated_at, default_branch }) => ({
+      name, full_name, html_url, description, private: isPrivate, updated_at, default_branch
+    }))
+  }))
+}
+
+export async function githubPush(req, res) {
+  res.set('Cache-Control', 'no-store')
+  if (!checkWriteOrigin(req, res)) return
+  const token = sessionToken(req)
+  if (!token) return res.status(401).json({ error: 'Connect GitHub to continue.' })
+  const { name, description, private: isPrivate, html, retry } = req.body || {}
+  const repoName = typeof name === 'string' ? name.trim() : ''
+  if (!REPO_NAME.test(repoName) || repoName === '.' || repoName === '..') {
+    return res.status(400).json({ error: 'Use letters, numbers, dots, hyphens or underscores in the repository name.' })
+  }
+  if (typeof html !== 'string' || !html.trim()) return res.status(400).json({ error: 'Generate a page before pushing.' })
+
+  const digest = createHash('sha256').update(token).digest('hex')
+  const content = Buffer.from(html, 'utf8').toString('base64')
+  const contentHash = createHash('sha256').update(html).digest('hex')
+  let repo
+  let receipt
+  try {
+    if (retry) {
+      receipt = unseal(retry, 'push-retry')
+      if (!receipt || receipt.digest !== digest || receipt.contentHash !== contentHash || receipt.name !== repoName) {
+        return res.status(400).json({ error: 'This retry expired or the project changed. Use a new repository name.' })
+      }
+      repo = receipt.repo
+      const existing = await requestGithub(`/repos/${repo}/contents/index.html`, token)
+      if (existing.ok) {
+        if (existing.data.content?.replace(/\s/g, '') !== content) {
+          return res.status(409).json({ error: 'This repository already contains a different index.html.', repo_url: 'https://github.com/' + repo })
+        }
+        return res.json({ repo_url: 'https://github.com/' + repo, file_url: existing.data.html_url })
+      }
+      if (existing.status !== 404) throw new Error('Could not check the new repository.')
+    } else {
+      const created = await requestGithub('/user/repos', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: repoName,
+          description: typeof description === 'string' ? description.slice(0, 350) : 'Built with Sable',
+          private: isPrivate !== false,
+          auto_init: false
+        })
       })
-    })
-
-    let repoUrl = created.data?.html_url
-    if (!created.ok && created.status !== 422) {
-      return res.status(created.status).json({ error: message(created.data, 'Could not create repository') })
+      if (created.status === 401) {
+        res.clearCookie(SESSION_COOKIE, cookieOptions())
+        return res.status(401).json({ error: 'GitHub authorization expired. Connect your account again.' })
+      }
+      if (!created.ok) {
+        const error = created.data.errors?.[0]?.message || created.data.message || 'Could not create the repository.'
+        return res.status(created.status).json({ error })
+      }
+      repo = created.data.full_name
+      receipt = { name: repoName, repo, digest, contentHash, expires: Date.now() + 20 * MINUTE }
     }
 
-    const put = await ghFetch(`${GH_API}/repos/${login}/${repoName}/contents/index.html`, token, {
+    const result = await requestGithub(`/repos/${repo}/contents/index.html`, token, {
       method: 'PUT',
-      body: JSON.stringify({
-        message: 'Add index.html via Sable',
-        content: Buffer.from(String(html), 'utf8').toString('base64')
-      })
+      body: JSON.stringify({ message: 'Add generated website from Sable', content })
     })
-
-    if (!put.ok) {
-      return res.status(put.status).json({ error: message(put.data, 'Could not write index.html') })
-    }
-
-    repoUrl = put.data?.content?.html_url?.replace(/\/blob\/.*$/, '') || repoUrl || `https://github.com/${login}/${repoName}`
-    res.json({
-      ok: true,
-      login,
-      name: repoName,
-      repo_url: repoUrl,
-      file_url: put.data?.content?.html_url,
-      created: created.ok
+    if (!result.ok) throw new Error(result.data.message || 'Could not upload index.html.')
+    return res.json({ repo_url: 'https://github.com/' + repo, file_url: result.data.content?.html_url })
+  } catch (error) {
+    if (!repo || !receipt) return res.status(502).json({ error: 'Could not confirm repository creation. Check GitHub before retrying.' })
+    return res.status(502).json({
+      error: 'Repository created. Upload was interrupted. ' + error.message,
+      repo_url: 'https://github.com/' + repo,
+      retry: seal(receipt, 'push-retry')
     })
-  } catch (e) {
-    res.status(500).json({ error: e.message })
   }
 }

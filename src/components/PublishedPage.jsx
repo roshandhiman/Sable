@@ -18,5 +18,5 @@ export default function PublishedPage() {
 
   if (error) return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#000', color: '#fff', fontFamily: 'ui-monospace, monospace' }}>{error}</div>;
   if (!html) return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#000', color: '#fff', fontFamily: 'ui-monospace, monospace' }}>Loading project...</div>;
-  return <iframe title={slug} srcDoc={html} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals" style={{ width: '100vw', height: '100vh', border: 0, display: 'block' }} />;
+  return <iframe title={slug} srcDoc={html} sandbox="allow-scripts allow-forms allow-popups allow-modals" style={{ width: '100vw', height: '100vh', border: 0, display: 'block' }} />;
 }

@@ -1,0 +1,49 @@
+.sable-entry {
+  position: relative;
+  isolation: isolate;
+  height: 100dvh;
+  overflow: hidden;
+  background: #050505;
+}
+
+.sable-entry__panel {
+  position: absolute;
+  inset: 0;
+}
+
+.sable-entry__panel > .sable-landing { min-height: 100%; }
+
+.sable-entry__dashboard:focus { outline: none; }
+
+.sable-entry[data-swiping] {
+  --slide-duration: 700ms;
+}
+
+.sable-entry[data-swiping] .sable-entry__panel {
+  animation-duration: var(--slide-duration);
+  animation-timing-function: cubic-bezier(.65, 0, .35, 1);
+  animation-fill-mode: both;
+  will-change: transform;
+}
+
+.sable-entry[data-swiping] .sable-entry__landing {
+  animation-name: sable-slide-out;
+}
+
+.sable-entry[data-swiping] .sable-entry__dashboard {
+  animation-name: sable-slide-in;
+}
+
+@keyframes sable-slide-out {
+  from { transform: translateY(0); }
+  to { transform: translateY(-100%); }
+}
+
+@keyframes sable-slide-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sable-entry[data-swiping] { --slide-duration: 1ms; }
+}

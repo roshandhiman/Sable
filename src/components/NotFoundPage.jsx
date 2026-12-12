@@ -44,7 +44,7 @@ export default function NotFoundPage() {
         </FuzzyText>
       </div>
       <button
-        onClick={() => navigate('/')}
+        onClick={() => navigate('/app')}
         style={{
           marginTop: '1.5rem',
           background: 'transparent',

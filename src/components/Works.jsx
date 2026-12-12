@@ -258,7 +258,7 @@ export default function Works() {
               Components →
             </button>
             <button
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/app')}
               style={{
                 background: 'rgba(10, 15, 28, 0.6)',
                 border: '1px solid rgba(255, 255, 255, 0.2)',
@@ -301,7 +301,7 @@ export default function Works() {
               No works generated yet. Start building from the landing page.
             </p>
             <button
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/app')}
               style={{
                 background: '#fff',
                 color: '#000',

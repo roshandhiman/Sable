@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { clearGithubToken, consumeGithubCallback, ghFetch } from '../lib/github';
+import { ghFetch, useGithubConnection } from '../lib/github';
+import { GithubConnectButton } from './GithubPush';
 
 const mono = 'ui-monospace, monospace';
 
@@ -35,7 +36,7 @@ const smallBtn = {
   fontSize: '0.78rem',
 };
 
-function GithubDashboard({ token, onDisconnect }) {
+function GithubDashboard({ onDisconnect, onExpired }) {
   const [user, setUser] = useState(null);
   const [repos, setRepos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -52,7 +53,7 @@ function GithubDashboard({ token, onDisconnect }) {
       .catch((e) => {
         if (!active) return;
         setError(e.message);
-        if (/401|token|not connected/i.test(e.message)) onDisconnect();
+        if (e.status === 401) onExpired();
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -60,7 +61,7 @@ function GithubDashboard({ token, onDisconnect }) {
     return () => {
       active = false;
     };
-  }, [token, onDisconnect]);
+  }, [onExpired]);
 
   return (
     <div>
@@ -209,19 +210,16 @@ function GithubDashboard({ token, onDisconnect }) {
 
 export default function GithubPage() {
   const navigate = useNavigate();
-  const [initial] = useState(() => consumeGithubCallback());
-  const [token, setToken] = useState(initial.token);
-  const error = initial.error || '';
-  const [notice, setNotice] = useState('');
-
-  const handleDisconnect = useCallback(() => {
-    clearGithubToken();
-    setToken('');
-    setNotice('GitHub disconnected.');
-  }, []);
+  const connection = useGithubConnection();
+  const [expired, setExpired] = useState(false);
+  const { expire } = connection;
+  const handleExpired = useCallback(() => {
+    expire();
+    setExpired(true);
+  }, [expire]);
 
   return (
-    <div style={{ position: 'relative', width: '100vw', minHeight: '100vh', background: '#000', color: '#fff' }}>
+    <div style={{ position: 'relative', width: '100vw', height: '100dvh', overflow: 'auto', background: '#000', color: '#fff' }}>
       <div style={{ padding: '2.5rem', fontFamily: mono }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '2rem' }}>
           <h1
@@ -246,68 +244,24 @@ export default function GithubPage() {
             onMouseLeave={(e) => {
               e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)';
             }}
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/app')}
           >
             ← Back
           </button>
         </div>
 
-        {error && (
-          <p style={{ color: '#f87171', fontSize: '0.85rem', marginTop: 0, fontFamily: mono }}>{error}</p>
-        )}
-        {notice && (
-          <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: '0.85rem', marginTop: 0, fontFamily: mono }}>
-            {notice}
-          </p>
-        )}
-
-        {token ? (
-          <GithubDashboard token={token} onDisconnect={handleDisconnect} />
+        {connection.session?.connected && connection.error && <p role="alert">{connection.error}</p>}
+        {connection.session?.connected ? (
+          <GithubDashboard onDisconnect={connection.disconnect} onExpired={handleExpired} />
         ) : (
-          <div
-            style={{
-              maxWidth: '34rem',
-              padding: '2rem',
-              border: '1px solid rgba(255,255,255,0.15)',
-              borderRadius: '14px',
-              background: 'rgba(255,255,255,0.03)',
-            }}
-          >
-            <p
-              style={{
-                marginTop: 0,
-                color: 'rgba(255,255,255,0.7)',
-                fontSize: '0.9rem',
-                lineHeight: 1.7,
-                fontFamily: mono,
-              }}
-            >
-              GitHub connectivity
+          <section style={{ maxWidth: '34rem', padding: '2rem', border: '1px solid #ffffff26', borderRadius: '14px', background: '#ffffff08' }}>
+            <h2 style={{ margin: '0 0 0.6rem', fontSize: '1.25rem' }}>Connect your GitHub account</h2>
+            <p style={{ color: '#b9b9c1', marginBottom: '1.25rem' }}>
+              Authorize Sable in a GitHub popup to push your generated website to a new repository.
             </p>
-            <p
-              style={{
-                margin: '0 0 0.4rem',
-                fontSize: '1.5rem',
-                fontWeight: 700,
-                letterSpacing: '0.02em',
-                fontFamily: mono,
-              }}
-            >
-              Coming soon
-            </p>
-            <p
-              style={{
-                margin: 0,
-                color: 'rgba(255,255,255,0.5)',
-                fontSize: '0.85rem',
-                lineHeight: 1.7,
-                fontFamily: mono,
-              }}
-            >
-              Connect your account and push your generated pages straight to your repositories — this feature
-              will be added soon.
-            </p>
-          </div>
+            {expired && <p role="status">Your GitHub session expired. Connect again to continue.</p>}
+            <GithubConnectButton connection={connection} />
+          </section>
         )}
       </div>
     </div>

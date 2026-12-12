@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import './builder-links.css';
 import PromptBox from '../PromptBox';
 import ThemeToggle from '../ThemeToggle';
 import AuthModal from '../AuthModal';
@@ -17,7 +18,6 @@ interface Node {
   pulse: number;
 }
 export default function ConstellationGrid() {
-  const navigate = useNavigate();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
   const [userOverride, setUserOverride] = useState(false);
@@ -235,36 +235,14 @@ export default function ConstellationGrid() {
   }, [isDarkMode]);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100vh', overflow: 'hidden', userSelect: 'none', background: '#030407' }}>
+    <div style={{ position: 'relative', width: '100%', height: '100dvh', overflow: 'hidden', userSelect: 'none', background: '#030407' }}>
       <canvas ref={canvasRef} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'block', cursor: 'crosshair', width: '100%', height: '100%' }} />
 
-      {/* COMPONENTS corner link */}
-      <button
-        onClick={() => navigate('/components')}
-        style={{ position: 'absolute', bottom: '1.5rem', left: '1.5rem', zIndex: 50, background: 'transparent', border: 'none', cursor: 'pointer', color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'ui-monospace, monospace', fontSize: '0.7rem', letterSpacing: '0.15em', opacity: 0.6, textTransform: 'uppercase', padding: 0 }}
-        onMouseEnter={e => (e.currentTarget.style.opacity = '1')}
-        onMouseLeave={e => (e.currentTarget.style.opacity = '0.6')}
-      >
-        COMPONENTS
-      </button>
-
-      <button
-        onClick={() => navigate('/works')}
-        style={{ position: 'absolute', bottom: '1.5rem', left: '9rem', zIndex: 50, background: 'transparent', border: 'none', cursor: 'pointer', color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'ui-monospace, monospace', fontSize: '0.7rem', letterSpacing: '0.15em', opacity: 0.6, textTransform: 'uppercase', padding: 0 }}
-        onMouseEnter={e => (e.currentTarget.style.opacity = '1')}
-        onMouseLeave={e => (e.currentTarget.style.opacity = '0.6')}
-      >
-        MY WORKS
-      </button>
-
-      <button
-        onClick={() => navigate('/github')}
-        style={{ position: 'absolute', bottom: '1.5rem', left: '16.5rem', zIndex: 50, background: 'transparent', border: 'none', cursor: 'pointer', color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'ui-monospace, monospace', fontSize: '0.7rem', letterSpacing: '0.15em', opacity: 0.6, textTransform: 'uppercase', padding: 0 }}
-        onMouseEnter={e => (e.currentTarget.style.opacity = '1')}
-        onMouseLeave={e => (e.currentTarget.style.opacity = '0.6')}
-      >
-        GITHUB
-      </button>
+      <nav className="builder-footer-links" aria-label="Sable links" data-light={!isDarkMode || undefined}>
+        <Link to="/components">Components</Link>
+        <Link to="/works">My Works</Link>
+        <Link to="/github">GitHub</Link>
+      </nav>
 
       {authUser && (
         <div

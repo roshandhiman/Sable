@@ -1,22 +1,10 @@
 import { useState } from 'react';
 import { Check, Copy, Download, ExternalLink, GitBranch, Globe, X } from 'lucide-react';
-import { getGithubToken, ghFetch } from '../../lib/github';
-
-const slugify = (value) =>
-  String(value || 'sable-site')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48) || 'sable-site';
+import { ghFetch, projectSlug } from '../../lib/github';
+import { GithubPushForm } from '../GithubPush';
 
 export function ExportModal({ title, html, design, onClose }) {
   const [copied, setCopied] = useState(false);
-  const [repoName, setRepoName] = useState(() => slugify(title));
-  const [isPrivate, setIsPrivate] = useState(false);
-  const [pushing, setPushing] = useState(false);
-  const [pushResult, setPushResult] = useState(null);
-  const [pushError, setPushError] = useState('');
-  const connected = Boolean(getGithubToken());
 
   const downloadHtml = () => {
     if (!html) return;
@@ -24,7 +12,7 @@ export function ExportModal({ title, html, design, onClose }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${slugify(title)}.html`;
+    link.download = `${projectSlug(title)}.html`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -37,7 +25,7 @@ export function ExportModal({ title, html, design, onClose }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${slugify(title)}-design-system.json`;
+    link.download = `${projectSlug(title)}-design-system.json`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -50,28 +38,6 @@ export function ExportModal({ title, html, design, onClose }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     }).catch(() => {});
-  };
-
-  const handleGithubPush = async () => {
-    if (!html || !repoName.trim() || pushing) return;
-    setPushing(true);
-    setPushError('');
-    try {
-      const data = await ghFetch('/github/push', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: repoName.trim(),
-          description: title || 'Generated with Sable',
-          private: isPrivate,
-          html,
-        }),
-      });
-      setPushResult(data);
-    } catch (err) {
-      setPushError(err.message || 'Push failed');
-    } finally {
-      setPushing(false);
-    }
   };
 
   return (
@@ -137,44 +103,7 @@ export function ExportModal({ title, html, design, onClose }) {
             <GitBranch size={15} />
             <span>Push to GitHub Repository</span>
           </div>
-          {!connected ? (
-            <p className="ws-modal__muted">
-              Connect GitHub from the GitHub page to push directly to a repository.
-            </p>
-          ) : pushResult ? (
-            <div className="ws-modal__success-box">
-              <span>{pushResult.created ? 'Created repository and pushed index.html' : 'Updated index.html'}</span>
-              <a href={pushResult.repo_url} target="_blank" rel="noreferrer">
-                Open Repository <ExternalLink size={13} />
-              </a>
-            </div>
-          ) : (
-            <div className="ws-modal__gh-form">
-              <input
-                type="text"
-                value={repoName}
-                onChange={(e) => setRepoName(e.target.value)}
-                placeholder="repository-name"
-              />
-              <label className="ws-modal__checkbox">
-                <input
-                  type="checkbox"
-                  checked={isPrivate}
-                  onChange={(e) => setIsPrivate(e.target.checked)}
-                />
-                <span>Private repository</span>
-              </label>
-              {pushError && <p className="ws-modal__error">{pushError}</p>}
-              <button
-                type="button"
-                className="ws-primary-btn"
-                onClick={handleGithubPush}
-                disabled={pushing || !html || !repoName.trim()}
-              >
-                {pushing ? 'Pushing...' : 'Create Repo & Push'}
-              </button>
-            </div>
-          )}
+          <GithubPushForm title={title} html={html} />
         </div>
       </div>
     </div>

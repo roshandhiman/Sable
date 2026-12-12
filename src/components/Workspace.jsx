@@ -38,6 +38,7 @@ import 'prismjs/components/prism-markup';
 import 'prismjs/components/prism-css';
 import 'prismjs/components/prism-javascript';
 import AuthModal from './AuthModal';
+import { GithubPushModal } from './GithubPush';
 import ElectricBorder from './ui/ElectricBorder';
 import DesignSystemBoard from './workspace/DesignSystemBoard';
 import { ExportModal, FullscreenPreviewModal, ShareModal } from './workspace/WorkspaceModals';
@@ -226,6 +227,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [pushOpen, setPushOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -845,7 +847,7 @@ document.addEventListener('click', function(e) {
 
           {menuOpen && (
             <div className="ws-menu-dropdown" onMouseLeave={() => setMenuOpen(false)}>
-              <button type="button" className="ws-menu-item" onClick={() => navigate('/')}>
+              <button type="button" className="ws-menu-item" onClick={() => navigate('/app')}>
                 <Home size={14} /> Home
               </button>
               <button type="button" className="ws-menu-item" onClick={() => navigate('/works')}>
@@ -917,6 +919,18 @@ document.addEventListener('click', function(e) {
           >
             <Download size={14} />
             <span>Export</span>
+          </button>
+
+          <button
+            type="button"
+            className="ws-top-btn"
+            onClick={() => setPushOpen(true)}
+            disabled={!fullCode}
+            title="Push to GitHub"
+            aria-label="Push to GitHub"
+          >
+            <GitBranch size={14} />
+            <span>Push</span>
           </button>
 
           <button
@@ -1473,6 +1487,10 @@ document.addEventListener('click', function(e) {
           design={activeDesign}
           onClose={() => setExportOpen(false)}
         />
+      )}
+
+      {pushOpen && (
+        <GithubPushModal title={projectTitle} html={fullCode} onClose={() => setPushOpen(false)} />
       )}
 
       {shareOpen && (

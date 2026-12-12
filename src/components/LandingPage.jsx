@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import ShapeWaves from './ui/ShapeWaves';
 import './LandingPage.css';
 
-export default function LandingPage() {
+export default function LandingPage({ onStart }) {
   return (
     <main className="sable-landing">
       <div className="sable-landing__field">
@@ -27,7 +27,7 @@ export default function LandingPage() {
       </div>
 
       <h1 className="sable-landing__title">SABLE</h1>
-      <Link className="sable-landing__start" to="/app">
+      <Link className="sable-landing__start" to="/app" onClick={onStart} replace>
         Get Started
         <ArrowRight size={16} aria-hidden="true" />
       </Link>

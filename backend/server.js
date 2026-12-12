@@ -9,7 +9,7 @@ dotenv.config({ path: path.join(__dirname, '../.env') })
 import express from 'express'
 import cors from 'cors'
 import { generate, generateStream, modelList } from './ai.js'
-import { githubLogin, githubCallback, githubUser, githubRepos, githubPush } from './github.js'
+import { githubSession, githubLogin, githubCallback, githubLogout, githubUser, githubRepos, githubPush } from './github.js'
 import { getPublishedWork, publishWork } from './publish.js'
 
 const app = express()
@@ -74,6 +74,8 @@ app.post('/api/publish', publishWork)
 app.get('/published/:slug', getPublishedWork)
 app.get('/api/published/:slug', getPublishedWork)
 
+app.get('/api/github/session', githubSession)
+app.post('/api/github/logout', githubLogout)
 app.get('/github/login', githubLogin)
 app.get('/api/github/login', githubLogin)
 app.get('/github/callback', githubCallback)

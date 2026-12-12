@@ -1,0 +1,24 @@
+.builder-footer-links {
+  position: absolute;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  left: clamp(.85rem, 2vw, 1.5rem);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: clamp(.9rem, 3vw, 2rem);
+  color: #fff;
+  font: 500 .7rem/1.6 ui-monospace, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.builder-footer-links[data-light] { color: #0f172a; }
+
+.builder-footer-links a {
+  color: inherit;
+  text-decoration: none;
+  opacity: .66;
+}
+
+.builder-footer-links a:hover,
+.builder-footer-links a:focus-visible { opacity: 1; }

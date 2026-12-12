@@ -96,7 +96,7 @@ export default function ComponentsPage() {
             Components
           </h1>
           <button
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/app')}
             style={{
               background: 'transparent',
               border: '1px solid rgba(255,255,255,0.2)',
