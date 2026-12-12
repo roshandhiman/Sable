@@ -410,6 +410,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
 
       let raw = '';
       let completed = false;
+      let reviewedHtml;
       let codeTimer = null;
       let latestDesign = null;
       let latestProvider = '';
@@ -501,7 +502,10 @@ function WorkspaceSession({ id, owner, work, initialState }) {
             } else if (event.type === 'error') {
               await reader.cancel().catch(() => {});
               throw new Error(event.message || 'Generation failed');
+            } else if (event.type === 'design_review') {
+              updateTurn((turn) => ({ ...turn, reviewingDesign: true }));
             } else if (event.type === 'done') {
+              if (typeof event.html === 'string') reviewedHtml = event.html;
               completed = !existingHtml || event.mode === 'edit';
             } else if (event.type === 'delta') {
               if (!receivedDelta && !existingHtml) {
@@ -518,7 +522,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
         if (abortRef.current !== controller) return;
         controller.signal.throwIfAborted();
         if (codeTimer) clearTimeout(codeTimer);
-        const finalHtml = existingHtml ? raw : cleanLiveHtml(raw);
+        const finalHtml = existingHtml ? raw : reviewedHtml ?? cleanLiveHtml(raw);
         if (!completed || !/^(?:<!doctype html\b|<html\b)/i.test(finalHtml.trimStart()) || !/<\/html>\s*$/i.test(finalHtml)) {
           throw new Error('Generation ended before a complete page was received.');
         }
@@ -997,9 +1001,11 @@ function WorkspaceSession({ id, owner, work, initialState }) {
                               ? 'Editing the current page…'
                               : turn.done
                                 ? `Thought for ${turn.durationSec}s`
-                                : turn.design
-                                  ? 'Writing code...'
-                                  : 'Thinking about design...'}
+                                : turn.reviewingDesign
+                                  ? 'Reviewing the layout...'
+                                  : turn.design
+                                    ? 'Writing code...'
+                                    : 'Thinking about design...'}
                           </span>
                         </span>
                         {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}

@@ -27,7 +27,7 @@ DESIGN EXECUTION:
 1. COMPOSITION AND ART DIRECTION
    - Apply the supplied art direction as an implementation brief. Turn it into concrete CSS and markup. Honor the user's stated style and content before applying defaults.
    - Match the design to the job. A shop makes products, discovery, and buying prominent. An editorial or portfolio site uses pacing, image crops, and typography to tell a story. An app or admin view leads with the working surface, clear navigation, and compact controls. Give each view a layout appropriate to its use.
-   - Establish a shared content grid, page gutters, and alignment anchors before styling sections. Give the first viewport one dominant focal point and a clear next action. Make a secondary element visible only when it helps the visitor decide.
+   - Establish a shared content grid, page gutters, and alignment anchors before styling sections. Give the first viewport one dominant focal point and keep the primary action visible at common laptop and mobile heights. Make a secondary element visible only when it helps the visitor decide.
    - Give the site one recognizable, brief-specific motif through composition, type, material, or imagery. Repeat it sparingly across views. Prefer one resolved visual idea to multiple decorative effects. Skip boilerplate hero badges, assorted feature tiles, gradient blobs, generic marketing claims, and extra copy whose purpose is merely decorative.
 
 2. TYPOGRAPHY, COLOR, AND COMPONENTS
@@ -37,9 +37,9 @@ DESIGN EXECUTION:
    - Match page density to the task. Storefront pages may be spacious and image-led. Management screens need a clear title, a prominent primary action, readable lists or grids, and obvious feedback near the action. Give loading, empty, invalid, and success states a designed treatment when the workflow can reach them.
 
 3. CONTENT AND IMAGERY
-   - Write concise subject-specific copy with descriptive labels and calls to action. Use supplied facts, images, requirements, and product names. Avoid invented endorsements, metrics, addresses, or claims and leave out unnecessary content.
-   - When imagery materially improves the brief, allocate space for it at design time. Use provided image URLs or a known direct HTTPS image whose subject fits the content. Never use a placeholder, guessed photo ID, or unrelated stock image. Set intentional crops, image dimensions, and alt text, with a background or fallback that still works when an image cannot load.
-   - When relevant photos are unavailable, use a purposeful CSS composition, typography, or an inline diagram tied to the subject. When the user asks for no images, honor it. Preserve the design's focal point at narrow widths.
+   - Write concise subject-specific copy with descriptive labels and calls to action. Preserve the exact spelling of supplied brand and product names. Proofread visible headings, labels and links before returning the HTML. Keep decorative letterforms separate from readable headings and hide them from assistive technology. Avoid invented endorsements, metrics, addresses, or claims and leave out unnecessary content.
+   - When imagery materially improves the brief, allocate space for it at design time. Use provided image URLs or a known direct HTTPS image whose subject fits the content. Never use random imagery or placeholder image services such as Picsum or Placehold.co unless explicitly requested. Do not guess photo IDs or use imagery whose subject you cannot identify. Set intentional crops, image dimensions, and alt text, with a background or fallback that still works when an image cannot load.
+   - When the brief supplies no relevant photos and you cannot identify a suitable direct asset, render a deliberate visual treatment using CSS or inline SVG, such as styled garment silhouettes and material swatches for a textile shop or oversized specimens for a type studio. Reserve consistent space for that treatment in catalog and detail views so missing images never collapse the composition. When the user asks for no images, honor it. Preserve the design's focal point at narrow widths.
 
 4. VERIFY THE WORKFLOW AND LAYOUT
    - Check each view from narrow mobile through desktop. Set the mobile hierarchy intentionally, including simplified navigation, grid reflow, and accessible forms. Preserve the key action and meaning at 360px, with no page-wide horizontal overflow.
@@ -51,8 +51,7 @@ DESIGN EXECUTION:
    - Use fluid type and spacing with clamp() where useful. Prevent horizontal overflow. Reflow navigation, grids, and hero composition cleanly on mobile.
    - Maintain strong text contrast, visible keyboard focus, descriptive accessible labels, correct button/link semantics, and reduced-motion support for animations.
    - Keep the output self-contained: inline CSS and vanilla JavaScript only. No React, build steps, external component libraries, fake controls, or dependencies beyond suitable font/image URLs. Use classic inline scripts with no imports. End JavaScript statements with semicolons to avoid automatic semicolon insertion bugs, especially before a line starting with [ or (. Verify each event handler can run without throwing.
-   - Before returning the code, check the main workflow and navigation in order, including direct hash entry and Back/Forward. Check that all script selectors refer to existing elements, each handler is wired, and desktop and mobile layouts fit. Remove filler copy and any UI that does not help the visitor.
-   - Ensure every visible link and control has a sensible, working action. Validate forms client-side and provide visible success/error feedback where relevant.
+   - Verify script selectors and controls against the actual markup. Check direct hash entry and Back/Forward. Preserve navigation, control feedback, and layout under resizing and route changes.
 
 6. STRICT NO-COMMENT RULE (MANDATORY):
    - NEVER write comments in the code.
@@ -112,10 +111,15 @@ Strict rules:
 - Pick real Google Fonts (such as Syne, Space Grotesk, Playfair Display, Fraunces, Bricolage Grotesque, Outfit, Sora, Plus Jakarta Sans, DM Sans, Inter, Manrope, JetBrains Mono, IBM Plex Mono).
 - Output NOTHING outside <thinking>...</thinking> and <design>...</design>.`
 
-function validateGeneratedHtml(raw) {
+function validateGeneratedHtml(raw, prompt) {
   const html = String(raw || '').trim().replace(/^```(?:html)?\s*/i, '').replace(/\s*```$/, '').trim()
   if (!/^(?:<!doctype html\b|<html\b)/i.test(html) || !/<\/html>$/i.test(html) || html.length > 160000) {
     throw new Error('The model did not return a complete HTML document.')
+  }
+
+  const placeholderImages = /https?:\/\/(?:www\.)?(?:picsum\.photos|placehold\.co|via\.placeholder\.com|dummyimage\.com)(?=[\s/"'`?]+)/i
+  if (placeholderImages.test(html) && !placeholderImages.test(prompt)) {
+    throw new Error('Use subject-specific imagery or an intentional CSS visual instead of a placeholder image service.')
   }
 
   const markup = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
@@ -546,7 +550,8 @@ export async function generate(selectedId, history, prompt) {
     console.log(`Trying: ${provider.label}`)
     try {
       const rawHtml = await provider.fn(messages)
-      const html = validateGeneratedHtml(rawHtml)
+      const draft = validateGeneratedHtml(rawHtml, prompt)
+      const html = await reviewStyles(provider, draft, messages.at(-1).content, prompt)
       console.log(`Success: ${provider.label}`)
       return { html, usedProvider: provider.label, design }
     } catch (e) {
@@ -581,6 +586,33 @@ function applyPageEdits(html, response) {
     throw new Error('The edit did not produce a complete updated page.')
   }
   return updated
+}
+
+async function reviewStyles(provider, html, brief, prompt, signal) {
+  const stylesheet = /(<style\b[^>]*>)[\s\S]*?(<\/style\s*>)/gi
+  if (!stylesheet.test(html)) return html
+
+  const messages = [
+    {
+      role: 'system',
+      content: `Review the generated site's actual CSS and HTML against the design brief. Deliver up to 8 focused CSS edits that materially improve the rendered site. Fix common layout problems first: tiny or uneven catalog cards, collapsed media, elements that fail to fill their intended grid, clipped controls, inconsistent gutters, and poor mobile reflow. Then refine hierarchy, whitespace, contrast and visual rhythm. Check how generated markup maps to CSS selectors. Leave page visibility, routing state, responsive navigation toggles, IDs, HTML, and JavaScript intact. Edit only the contents of existing <style> blocks. Do not add imports or new remote assets. Use exact unique strings copied from the document, with no code comments. Return only {"edits":[{"find":"exact source","replace":"replacement CSS"}]} or {"edits":[]} when no concrete CSS improvement is needed.`
+    },
+    { role: 'user', content: JSON.stringify({ brief, html }) }
+  ]
+
+  try {
+    const timeout = AbortSignal.timeout(18000)
+    const reviewSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
+    const raw = await provider.fn(messages, reviewSignal, 2400)
+    const review = parseJsonResponse(raw)
+    if (!Array.isArray(review?.edits) || !review.edits.length || review.edits.length > 8) return html
+    const updated = applyPageEdits(html, raw)
+    if (html.replace(stylesheet, '$1$2') !== updated.replace(stylesheet, '$1$2')) return html
+    return validateGeneratedHtml(updated, prompt)
+  } catch {
+    signal?.throwIfAborted()
+    return html
+  }
 }
 
 async function* editPage(selectedId, history, prompt, currentHtml, signal) {
@@ -647,7 +679,10 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
     let streamedCode = false
     try {
       yield { type: 'provider_try', stage: 'code', provider: provider.label }
-      const iterator = provider.stream(messages, signal)
+      const attemptMessages = generationError
+        ? [...messages, { role: 'user', content: `The previous output failed validation. Address this issue in the new output: ${generationError}` }]
+        : messages
+      const iterator = provider.stream(attemptMessages, signal)
       const first = await iterator.next()
       if (first.done || !first.value) {
         await iterator.return?.()?.catch?.(() => {})
@@ -663,8 +698,10 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
         rawHtml += chunk
         yield { type: 'delta', text: chunk }
       }
-      validateGeneratedHtml(rawHtml)
-      yield { type: 'done', provider: provider.label }
+      const draft = validateGeneratedHtml(rawHtml, prompt)
+      yield { type: 'design_review' }
+      const html = await reviewStyles(provider, draft, messages.at(-1).content, prompt, signal)
+      yield { type: 'done', provider: provider.label, ...(html !== draft && { html }) }
       return
     } catch (e) {
       if (e.name === 'AbortError' || signal?.aborted) throw e
