@@ -31,7 +31,7 @@ const handleGenerate = async (req, res) => {
 }
 
 const handleGenerateStream = async (req, res) => {
-  const { model, history, prompt } = req.body
+  const { model, history, prompt, currentHtml } = req.body
   const controller = new AbortController()
   res.on('close', () => controller.abort())
 
@@ -47,7 +47,7 @@ const handleGenerateStream = async (req, res) => {
   }
 
   try {
-    for await (const event of generateStream(model, history || [], prompt, controller.signal)) {
+    for await (const event of generateStream(model, history || [], prompt, controller.signal, currentHtml)) {
       send(event)
     }
   } catch (err) {

@@ -1,104 +1,11 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowUpRight, FolderOpen, GitBranch, Plus, Send, Trash2 } from 'lucide-react';
 import RippleDistortion from './ui/RippleDistortion';
 import { getGithubToken, ghFetch } from '../lib/github';
-import { deleteWork, loadWorks } from '../lib/supabase';
-
-function WorkModal({ work, onClose }) {
-  const [tab, setTab] = useState('preview');
-
-  return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 1000,
-        background: 'rgba(0,0,0,0.85)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        backdropFilter: 'blur(8px)'
-      }}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{
-          width: '80vw', height: '80vh',
-          background: '#000',
-          border: '1px solid rgba(255,255,255,0.15)',
-          borderRadius: '20px',
-          display: 'flex', flexDirection: 'column',
-          overflow: 'hidden'
-        }}
-      >
-        <div style={{
-          display: 'flex', alignItems: 'center',
-          padding: '1rem 1.5rem',
-          borderBottom: '1px solid rgba(255,255,255,0.1)',
-          gap: '1rem'
-        }}>
-          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#fff', flex: 1, fontFamily: 'ui-monospace, monospace' }}>
-            {work.title}
-          </h2>
-          <button
-            onClick={() => setTab('preview')}
-            style={{
-              background: tab === 'preview' ? '#fff' : 'transparent',
-              color: tab === 'preview' ? '#000' : 'rgba(255,255,255,0.5)',
-              border: '1px solid rgba(255,255,255,0.2)',
-              padding: '0.3rem 0.9rem', borderRadius: '6px',
-              cursor: 'pointer', fontSize: '0.78rem', fontFamily: 'ui-monospace, monospace',
-              letterSpacing: '0.08em'
-            }}
-          >
-            Preview
-          </button>
-          <button
-            onClick={() => setTab('code')}
-            style={{
-              background: tab === 'code' ? '#fff' : 'transparent',
-              color: tab === 'code' ? '#000' : 'rgba(255,255,255,0.5)',
-              border: '1px solid rgba(255,255,255,0.2)',
-              padding: '0.3rem 0.9rem', borderRadius: '6px',
-              cursor: 'pointer', fontSize: '0.78rem', fontFamily: 'ui-monospace, monospace',
-              letterSpacing: '0.08em'
-            }}
-          >
-            Code
-          </button>
-          <button
-            onClick={onClose}
-            style={{
-              background: 'transparent', border: 'none',
-              color: 'rgba(255,255,255,0.4)', cursor: 'pointer',
-              fontSize: '1.3rem', lineHeight: 1, padding: '0 0.2rem'
-            }}
-          >
-            ×
-          </button>
-        </div>
-
-        <div style={{ flex: 1, overflow: 'hidden' }}>
-          {tab === 'preview' ? (
-            <iframe
-              title="preview"
-              srcDoc={work.html}
-              style={{ width: '100%', height: '100%', border: 'none', background: '#fff' }}
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
-            />
-          ) : (
-            <pre style={{
-              margin: 0, padding: '1.5rem',
-              height: '100%', overflow: 'auto',
-              fontSize: '0.75rem', color: '#4ade80',
-              fontFamily: 'ui-monospace, monospace',
-              whiteSpace: 'pre-wrap', wordBreak: 'break-all'
-            }}>
-              {work.html}
-            </pre>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
+import { getSessionUser } from '../lib/supabase';
+import { deleteWork, loadWorks } from '../lib/works';
+import './WorksPage.css';
 
 const slugify = (value) =>
   value
@@ -300,212 +207,103 @@ function DeployModal({ work, onClose }) {
   );
 }
 
+function ProjectCard({ work, onPush, onPublish, onDelete }) {
+  const previewRef = useRef(null);
+  const [scale, setScale] = useState(0.25);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / 1280));
+    observer.observe(previewRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <article className="works-card">
+      <Link className="works-card__open" to={`/workspace/${work.id}`} aria-label={`Open ${work.title}`}>
+        <div className="works-card__preview" ref={previewRef}>
+          <iframe title={`${work.title} preview`} srcDoc={work.html} sandbox="allow-scripts"
+            loading="lazy" tabIndex={-1} aria-hidden="true" style={{ transform: `scale(${scale})` }} />
+        </div>
+        <div className="works-card__info">
+          <div>
+            <h2 title={work.title}>{work.title}</h2>
+            <time dateTime={Number.isFinite(work.savedAt) ? new Date(work.savedAt).toISOString() : undefined}>
+              {Number.isFinite(work.savedAt) ? new Date(work.savedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
+            </time>
+          </div>
+          <ArrowUpRight size={17} aria-hidden="true" />
+        </div>
+      </Link>
+      <div className="works-card__actions">
+        <button type="button" title="Push to GitHub" aria-label={`Push ${work.title} to GitHub`} onClick={onPush}><GitBranch size={16} /></button>
+        <button type="button" title="Publish and share" aria-label={`Publish ${work.title}`} onClick={onPublish}><Send size={16} /></button>
+        <button type="button" title="Delete project" aria-label={`Delete ${work.title}`} onClick={onDelete}><Trash2 size={16} /></button>
+      </div>
+    </article>
+  );
+}
+
 export default function WorksPage() {
-  const navigate = useNavigate();
-  const [selected, setSelected] = useState(null);
   const [works, setWorks] = useState([]);
-  const [loadingWorks, setLoadingWorks] = useState(true);
-  const [worksError, setWorksError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [pushTarget, setPushTarget] = useState(null);
   const [deployTarget, setDeployTarget] = useState(null);
 
   useEffect(() => {
     let active = true;
-    loadWorks()
-      .then((list) => {
-        if (active) setWorks(list);
-      })
-      .catch((e) => {
-        if (active) setWorksError(e.message);
-      })
-      .finally(() => {
-        if (active) setLoadingWorks(false);
-      });
-    return () => {
-      active = false;
-    };
+    getSessionUser().then((user) => loadWorks(user?.id || null))
+      .then((list) => { if (active) setWorks(list); })
+      .catch((failure) => { if (active) setError(failure.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
-  const handleDelete = async (e, savedAt) => {
-    e.stopPropagation();
-    const target = works.find((w) => w.savedAt === savedAt);
-    if (!target) return;
+  const handleDelete = async (work) => {
     try {
-      await deleteWork(target);
-    } catch (err) {
-      setWorksError(err.message);
-      return;
-    }
-    setWorks((prev) => prev.filter((w) => w.savedAt !== savedAt));
-    if (selected && selected.savedAt === savedAt) {
-      setSelected(null);
+      await deleteWork(work);
+      setWorks((list) => list.filter((item) => item.id !== work.id));
+    } catch (failure) {
+      setError(failure.message);
     }
   };
 
   return (
-    <div style={{ position: 'relative', width: '100vw', minHeight: '100vh', background: '#000' }}>
-      <div style={{ position: 'fixed', inset: 0 }}>
+    <main className="works-library">
+      <div className="works-library__background" aria-hidden="true">
         <RippleDistortion
-          src="https://images.unsplash.com/photo-1782977389500-dd7adad33ebe?q=80&w=3416&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
-          brushSize={200} strength={0.2} swirl={1} rings={3}
-          tint="#ffffff" tintAmount={0.06} grayscale={true}
-          trigger="hover" quality="low"
-          style={{ width: '100%', height: '100%' }}
+          src="https://images.unsplash.com/photo-1782977389500-dd7adad33ebe?q=80&w=1800&auto=format&fit=crop"
+          brushSize={160} strength={0.13} swirl={1} rings={3}
+          grayscale trigger="hover" quality="low" style={{ width: '100%', height: '100%' }}
         />
       </div>
-
-      <div style={{ position: 'relative', zIndex: 10, padding: '2.5rem', minHeight: '100vh' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '2.5rem' }}>
-          <h1 style={{
-            margin: 0, fontSize: '3rem', fontWeight: 900,
-            letterSpacing: '-0.05em', textTransform: 'uppercase', color: '#fff',
-            fontFamily: 'ui-monospace, monospace'
-          }}>
-            My Works
-          </h1>
-          <button
-            onClick={() => navigate('/')}
-            style={{
-              background: 'transparent', border: '1px solid rgba(255,255,255,0.2)',
-              color: '#fff', padding: '0.35rem 1rem', borderRadius: '6px',
-              cursor: 'pointer', fontFamily: 'ui-monospace, monospace',
-              fontSize: '0.85rem', letterSpacing: '0.05em'
-            }}
-            onMouseEnter={e => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.6)'}
-            onMouseLeave={e => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'}
-          >
-            ← Back
-          </button>
-        </div>
-
-        {loadingWorks ? (
-          <p style={{ color: 'rgba(255,255,255,0.4)', fontFamily: 'ui-monospace, monospace', fontSize: '0.9rem' }}>
-            Loading your works...
-          </p>
-        ) : worksError ? (
-          <p style={{ color: '#f87171', fontFamily: 'ui-monospace, monospace', fontSize: '0.9rem' }}>
-            {worksError}
-          </p>
-        ) : works.length === 0 ? (
-          <p style={{ color: 'rgba(255,255,255,0.3)', fontFamily: 'ui-monospace, monospace', fontSize: '0.9rem' }}>
-            No works yet. Generate something first.
-          </p>
-        ) : (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-            gap: '1.5rem'
-          }}>
-            {works.map((work, i) => (
-              <div
-                key={work.savedAt || i}
-                onClick={() => setSelected(work)}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  backdropFilter: 'blur(16px)',
-                  WebkitBackdropFilter: 'blur(16px)',
-                  border: '1px solid rgba(255, 255, 255, 0.4)',
-                  borderRadius: '16px',
-                  overflow: 'hidden',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  transition: 'all 0.2s ease'
-                }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = '#fff'; e.currentTarget.style.boxShadow = '0 8px 32px rgba(255, 255, 255, 0.15)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
-                onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.4)'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.transform = 'translateY(0)'; }}
-              >
-                <div style={{ width: '100%', height: '180px', overflow: 'hidden', background: '#0a0a0f', position: 'relative', pointerEvents: 'none' }}>
-                  <iframe
-                    title={work.title}
-                    srcDoc={work.html}
-                    style={{
-                      position: 'absolute', top: 0, left: 0,
-                      width: '1280px', height: '800px', border: 'none',
-                      transform: 'scale(0.234)', transformOrigin: 'top left'
-                    }}
-                    sandbox="allow-scripts"
-                  />
-                </div>
-                <div style={{ padding: '1.2rem', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '0.75rem' }}>
-                  <div style={{ overflow: 'hidden' }}>
-                    <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: '#fff', fontFamily: 'ui-monospace, monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {work.title}
-                    </h3>
-                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)', fontFamily: 'ui-monospace, monospace' }}>
-                      {new Date(work.savedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                    </p>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setPushTarget(work); }}
-                      title="Push to GitHub"
-                      aria-label="Push to GitHub"
-                      style={{
-                        background: 'transparent', border: 'none', color: '#ffffff',
-                        opacity: 0.75, cursor: 'pointer', padding: '0.35rem',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        transition: 'all 0.2s ease'
-                      }}
-                      onMouseEnter={e => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.transform = 'scale(1.18)'; }}
-                      onMouseLeave={e => { e.currentTarget.style.opacity = '0.75'; e.currentTarget.style.transform = 'scale(1)'; }}
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M12 .5C5.73.5.99 5.24.99 11.5c0 4.86 3.15 8.98 7.52 10.44.55.1.75-.24.75-.53v-1.86c-3.06.67-3.71-1.48-3.71-1.48-.5-1.28-1.23-1.62-1.23-1.62-1-.69.08-.67.08-.67 1.11.08 1.7 1.14 1.7 1.14.99 1.7 2.6 1.21 3.23.93.1-.72.39-1.21.7-1.49-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.92 0 0 .93-.3 3.05 1.13a10.5 10.5 0 0 1 5.56 0c2.11-1.43 3.04-1.13 3.04-1.13.6 1.52.22 2.64.11 2.92.7.77 1.13 1.75 1.13 2.95 0 4.23-2.58 5.16-5.03 5.43.4.34.75 1.02.75 2.05v3.04c0 .29.2.64.76.53 4.36-1.46 7.5-5.58 7.5-10.44C23.01 5.24 18.27.5 12 .5z" />
-                      </svg>
-                    </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setDeployTarget(work); }}
-                      title="Deploy and share"
-                      aria-label="Deploy and share"
-                      style={{ background: 'transparent', border: 'none', color: '#ffffff', opacity: 0.75, cursor: 'pointer', padding: '0.35rem', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s ease' }}
-                      onMouseEnter={e => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.transform = 'scale(1.18)'; }}
-                      onMouseLeave={e => { e.currentTarget.style.opacity = '0.75'; e.currentTarget.style.transform = 'scale(1)'; }}
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="m22 2-7 20-4-9-9-4Z" />
-                        <path d="M22 2 11 13" />
-                      </svg>
-                    </button>
-                    <button
-                      onClick={(e) => handleDelete(e, work.savedAt)}
-                    title="Delete card"
-                    aria-label="Delete card"
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: '#ffffff',
-                      opacity: 0.75,
-                      cursor: 'pointer',
-                      padding: '0.35rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'all 0.2s ease',
-                      flexShrink: 0
-                    }}
-                    onMouseEnter={e => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.transform = 'scale(1.18)'; }}
-                    onMouseLeave={e => { e.currentTarget.style.opacity = '0.75'; e.currentTarget.style.transform = 'scale(1)'; }}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M3 6h18"/>
-                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                      <line x1="10" y1="11" x2="10" y2="17"/>
-                      <line x1="14" y1="11" x2="14" y2="17"/>
-                    </svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
+      <div className="works-library__content">
+        <header className="works-library__header">
+          <div>
+            <Link className="works-library__back" to="/app"><ArrowLeft size={15} /> Sable</Link>
+            <h1>My Works</h1>
+          </div>
+          <Link className="works-library__new" to="/workspace"><Plus size={17} /> New project</Link>
+        </header>
+        {error && <p role="alert" className="works-library__error">{error}</p>}
+        {loading ? (
+          <p role="status" className="works-library__message">Opening your projects…</p>
+        ) : works.length ? (
+          <div className="works-library__grid" aria-label="Saved projects">
+            {works.map((work) => (
+              <ProjectCard key={work.id} work={work} onPush={() => setPushTarget(work)}
+                onPublish={() => setDeployTarget(work)} onDelete={() => handleDelete(work)} />
             ))}
+          </div>
+        ) : !error && (
+          <div className="works-library__empty">
+            <FolderOpen size={25} aria-hidden="true" />
+            <h2>No projects yet</h2>
+            <p>Your first project will appear here when generation finishes.</p>
           </div>
         )}
       </div>
-
-      {selected && <WorkModal work={selected} onClose={() => setSelected(null)} />}
       {pushTarget && <PushModal work={pushTarget} onClose={() => setPushTarget(null)} />}
       {deployTarget && <DeployModal work={deployTarget} onClose={() => setDeployTarget(null)} />}
-    </div>
+    </main>
   );
 }

@@ -696,7 +696,12 @@
   animation: ws-board-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.ws-board.is-selected {
+  z-index: 1;
+}
+
 .ws-board__header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -757,6 +762,8 @@
 
 .ws-board__frame {
   position: relative;
+  flex: 1;
+  min-height: 0;
   border-radius: 16px;
   border: 1.5px solid rgba(255, 255, 255, 0.1);
   background: #0d0e12;
@@ -769,20 +776,51 @@
   box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.4), 0 28px 80px rgba(0, 0, 0, 0.65);
 }
 
-.ws-handle {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  background: #ffffff;
-  border: 2px solid #6366f1;
-  border-radius: 2px;
-  z-index: 10;
+.ws-design-scroll {
+  height: 100%;
+  overflow: auto;
+  border-radius: 14px;
 }
 
-.ws-handle--tl { top: -5px; left: -5px; }
-.ws-handle--tr { top: -5px; right: -5px; }
-.ws-handle--bl { bottom: -5px; left: -5px; }
-.ws-handle--br { bottom: -5px; right: -5px; }
+.ws-handle {
+  position: absolute;
+  width: calc(20px / var(--ws-zoom, 1));
+  height: calc(20px / var(--ws-zoom, 1));
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  z-index: 14;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ws-board.is-selected .ws-handle,
+.ws-handle:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ws-handle::after {
+  content: '';
+  width: calc(8px / var(--ws-zoom, 1));
+  height: calc(8px / var(--ws-zoom, 1));
+  background: #fff;
+  border: calc(1px / var(--ws-zoom, 1)) solid #6366f1;
+  border-radius: 2px;
+}
+
+.ws-handle--tl { top: 0; left: 0; transform: translate(-50%, -50%); cursor: nwse-resize; }
+.ws-handle--tr { top: 0; right: 0; transform: translate(50%, -50%); cursor: nesw-resize; }
+.ws-handle--bl { bottom: 0; left: 0; transform: translate(-50%, 50%); cursor: nesw-resize; }
+.ws-handle--br { bottom: 0; right: 0; transform: translate(50%, 50%); cursor: nwse-resize; }
+
+.ws-canvas.is-resizing iframe {
+  pointer-events: none;
+}
 
 .ws-board-side-actions {
   position: absolute;
@@ -863,7 +901,7 @@
 }
 
 .ws-preview-viewport.is-mobile iframe {
-  width: 390px;
+  width: min(390px, 100%);
   height: 100%;
   border-radius: 24px;
   border: 6px solid #27272a;
@@ -1703,4 +1741,23 @@
     opacity: 1;
     transform: translateY(0) scale(1);
   }
+}
+
+.ws-root.ws-loading {
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+.ws-loading a {
+  color: #c6bfff;
+}
+
+.ws-save-status {
+  flex: none;
+  color: #a8a9b4;
+  font-size: 11px;
+  white-space: nowrap;
 }

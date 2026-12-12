@@ -281,7 +281,7 @@ export function FullscreenPreviewModal({ title, previewHtml, onClose }) {
         <iframe
           title="fullscreen-preview"
           srcDoc={previewHtml}
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+          sandbox="allow-scripts allow-forms allow-popups allow-modals"
         />
       </div>
     </div>

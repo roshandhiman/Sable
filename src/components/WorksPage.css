@@ -1,0 +1,189 @@
+.works-library {
+  position: relative;
+  isolation: isolate;
+  height: 100dvh;
+  overflow: auto;
+  background: #121316;
+  color: #f4f4f5;
+  color-scheme: dark;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.works-library__background {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: .32;
+}
+
+.works-library__background::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #111216d9 0%, #11121645 48%, #111216bf 100%);
+  pointer-events: none;
+}
+
+.works-library__content {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 72px);
+}
+
+.works-library__header {
+  display: flex;
+  gap: 16px;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #ffffff29;
+  padding-bottom: 23px;
+  margin-bottom: 27px;
+}
+
+.works-library h1 {
+  margin: 12px 0 0;
+  font-size: clamp(2.5rem, 5vw, 4.4rem);
+  line-height: 1;
+  font-weight: 680;
+  letter-spacing: -.065em;
+}
+
+.works-library__back,
+.works-library__new {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  width: fit-content;
+  color: inherit;
+  text-decoration: none;
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.works-library__back { color: #c4c6cf; }
+.works-library__back:hover { color: #fff; }
+
+.works-library__new {
+  background: #f3f2f7;
+  color: #15141a;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.works-library__new:hover { background: #dedafd; }
+
+.works-library__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 272px), 1fr));
+  gap: 20px;
+}
+
+.works-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #ffffff27;
+  border-radius: 13px;
+  background: #18191ee8;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 26px #0003;
+}
+
+.works-card:hover,
+.works-card:focus-within { border-color: #bab5f676; }
+
+.works-card__open {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.works-card__open:focus-visible,
+.works-library a:focus-visible,
+.works-card button:focus-visible {
+  outline: 2px solid #c6bfff;
+  outline-offset: -2px;
+}
+
+.works-card__preview {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16/9;
+  background: #22232a;
+  pointer-events: none;
+}
+
+.works-card__preview iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1280px;
+  height: 800px;
+  border: 0;
+  transform-origin: top left;
+}
+
+.works-card__info,
+.works-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.works-card__info { padding: 15px 15px 10px; gap: 10px; }
+.works-card__info > div { min-width: 0; }
+.works-card__info > svg { flex: none; color: #b5aaf6; }
+
+.works-card h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 640;
+  letter-spacing: -.02em;
+}
+
+.works-card time { color: #b8b9c2; font-size: .73rem; }
+
+.works-card__actions {
+  justify-content: end;
+  gap: 3px;
+  padding: 3px 9px 7px;
+  border-top: 1px solid #ffffff0e;
+}
+
+.works-card__actions button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  color: #bdbec9;
+  background: transparent;
+  cursor: pointer;
+}
+
+.works-card__actions button:hover { color: #fff; background: #ffffff12; }
+.works-card__actions button:last-child:hover { color: #ffb0ac; }
+.works-library__message { color: #cac9d1; }
+.works-library__error { color: #ffb0ac; margin-bottom: 16px; }
+
+.works-library__empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 52px 24px;
+  border: 1px solid #ffffff20;
+  border-radius: 13px;
+  background: #18191ec9;
+}
+
+.works-library__empty > svg { color: #b5aaf6; }
+.works-library__empty h2 { margin: 0; font-size: 1.15rem; }
+.works-library__empty p { margin: 0; color: #c4c6cf; font-size: .88rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .works-library__background { display: none; }
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowUp,
   Check,
@@ -38,9 +38,11 @@ import 'prismjs/components/prism-markup';
 import 'prismjs/components/prism-css';
 import 'prismjs/components/prism-javascript';
 import AuthModal from './AuthModal';
+import ElectricBorder from './ui/ElectricBorder';
 import DesignSystemBoard from './workspace/DesignSystemBoard';
 import { ExportModal, FullscreenPreviewModal, ShareModal } from './workspace/WorkspaceModals';
-import { displayName, getSessionUser, saveWork, supabase } from '../lib/supabase';
+import { displayName, getSessionUser, supabase } from '../lib/supabase';
+import { loadWork, loadWorks, saveWorkLocally, syncWork } from '../lib/works';
 import './Workspace.css';
 
 const FALLBACK_MODELS = [
@@ -55,10 +57,27 @@ const FALLBACK_MODELS = [
 ];
 
 const INITIAL_BOARDS = {
-  design: { x: 40, y: 40, width: 420 },
+  design: { x: 40, y: 40, width: 420, height: 640 },
   code: { x: 500, y: 40, width: 540, height: 620 },
   preview: { x: 1080, y: 40, width: 720, height: 620 },
 };
+
+const BOARD_LABELS = { design: 'Palette', code: 'Code', preview: 'Preview' };
+const CORNERS = { tl: 'top left', tr: 'top right', bl: 'bottom left', br: 'bottom right' };
+const RESIZE_KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+function resizeBoard(board, corner, dx, dy) {
+  const fromLeft = corner.endsWith('l');
+  const fromTop = corner.startsWith('t');
+  const width = Math.round(Math.min(2400, Math.max(300, board.width + dx * (fromLeft ? -1 : 1))));
+  const height = Math.round(Math.min(1800, Math.max(220, board.height + dy * (fromTop ? -1 : 1))));
+  return {
+    x: fromLeft ? board.x + board.width - width : board.x,
+    y: fromTop ? board.y + board.height - height : board.y,
+    width,
+    height,
+  };
+}
 
 const cleanLiveHtml = (raw) =>
   String(raw || '')
@@ -69,35 +88,139 @@ const cleanLiveHtml = (raw) =>
     .replace(/(^|[ \t])\/\/[^\r\n]*/gm, '$1')
     .trim();
 
+function readStorage(storage, key) {
+  try {
+    return JSON.parse(storage.getItem(key)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function restoreWork(work) {
+  if (work.workspace?.versions?.[work.workspace.versionIndex]?.html === work.html) return work.workspace;
+  return {
+    started: true,
+    versions: [{ html: work.html, design: null, provider: '', requests: [] }],
+    versionIndex: 0,
+    turns: [],
+  };
+}
+
+function workRecord({ id, owner, title, model, versions, versionIndex, turns }) {
+  const updatedAt = Date.now();
+  let first = Math.max(0, versionIndex - 4);
+  let last = Math.min(versions.length, versionIndex + 5);
+  while (last - first > 1 && JSON.stringify(versions.slice(first, last)).length > 1500000) {
+    if (last > versionIndex + 1) last--;
+    else first++;
+  }
+  return {
+    id, owner, title, html: versions[versionIndex].html, savedAt: updatedAt,
+    workspace: { started: true, model, versions: versions.slice(first, last), versionIndex: versionIndex - first,
+      turns: turns.filter((turn) => turn.done), updatedAt },
+  };
+}
+
+function recentRequests(requests) {
+  if (!requests.length) return [];
+  const result = [];
+  let remaining = 20000;
+  for (const request of requests.slice(1).reverse()) {
+    if (request.length > remaining) break;
+    result.unshift(request);
+    remaining -= request.length;
+  }
+  return [requests[0], ...result];
+}
+
 export default function Workspace() {
-  const location = useLocation();
+  const { projectId } = useParams();
+  const { key, state } = useLocation();
+  return <OpenWorkspace key={projectId || key} id={projectId} legacyKey={key} initialState={state} />;
+}
+
+function OpenWorkspace({ id, legacyKey, initialState }) {
   const navigate = useNavigate();
-  const initialState = location.state || {};
+  const [loaded, setLoaded] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    async function open() {
+      const user = await getSessionUser();
+      const owner = user?.id || null;
+      if (!active) return;
+      if (id) {
+        const work = await loadWork(owner, id, { preferLocal: Boolean(initialState?.newProject) });
+        if (!active) return;
+        if (!work && !initialState?.newProject) throw new Error('This project could not be found.');
+        setLoaded({ owner: work ? work.owner : owner, work });
+        return;
+      }
+
+      const legacyStorageKey = `sable.workspace.v2.${legacyKey}`;
+      const previous = readStorage(sessionStorage, legacyStorageKey);
+      const snapshot = previous.versions?.[previous.versionIndex];
+      let nextId = crypto.randomUUID();
+      if (snapshot?.html) {
+        const works = await loadWorks(owner);
+        if (!active) return;
+        const title = snapshot.design?.brandName || snapshot.requests?.[0] || 'Untitled project';
+        const matches = works.filter((work) => !work.workspace && work.title === title && work.html === snapshot.html);
+        const match = matches.length === 1 ? matches[0] : null;
+        nextId = match?.id || nextId;
+        const work = workRecord({ ...previous, id: nextId, owner: match ? match.owner : owner, title });
+        await saveWorkLocally(work);
+        syncWork(work).catch(() => {});
+        const previousCanvas = sessionStorage.getItem(legacyStorageKey + '.canvas');
+        if (previousCanvas) localStorage.setItem(`sable.workspace.canvas.${nextId}`, previousCanvas);
+      }
+      if (active) navigate('/workspace/' + nextId, { replace: true, state: { ...initialState, newProject: true } });
+    }
+    open().catch((failure) => { if (active) setError(failure.message); });
+    return () => { active = false; };
+  }, [id, legacyKey, initialState, navigate]);
+
+  if (loaded) return <WorkspaceSession id={id} owner={loaded.owner} work={loaded.work} initialState={initialState} />;
+  return <main className="ws-root ws-loading" aria-busy={!error}>
+    <p>{error || 'Opening workspace…'}</p>
+    {error && <Link to="/works">Back to My Works</Link>}
+  </main>;
+}
+
+function WorkspaceSession({ id, owner, work, initialState }) {
+  const navigate = useNavigate();
+  const canvasKey = `sable.workspace.canvas.${id}`;
+  const [restored] = useState(() => ({ ...(work ? restoreWork(work) : {}), ...readStorage(localStorage, canvasKey) }));
+  const initialPrompt = initialState?.prompt;
+  const initialModel = initialState?.model || 'groq-gpt120b';
+  const saved = restored.versions?.[restored.versionIndex];
 
   const [models, setModels] = useState(FALLBACK_MODELS);
-  const [selectedModel, setSelectedModel] = useState(initialState.model || 'groq-gpt120b');
-  const [turns, setTurns] = useState([]);
-  const [activeDesign, setActiveDesign] = useState(null);
-  const [displayedCode, setDisplayedCode] = useState('');
-  const [fullCode, setFullCode] = useState('');
-  const [codingStarted, setCodingStarted] = useState(false);
-  const [previewReady, setPreviewReady] = useState(false);
-  const [usedProvider, setUsedProvider] = useState('');
+  const [selectedModel, setSelectedModel] = useState(restored.model || initialModel);
+  const [turns, setTurns] = useState(restored.turns || []);
+  const [activeDesign, setActiveDesign] = useState(saved?.design || null);
+  const [displayedCode, setDisplayedCode] = useState(saved?.html || '');
+  const [fullCode, setFullCode] = useState(saved?.html || '');
+  const [codingStarted, setCodingStarted] = useState(Boolean(saved?.html));
+  const [previewReady, setPreviewReady] = useState(Boolean(saved?.html));
+  const [usedProvider, setUsedProvider] = useState(saved?.provider || '');
   const [tryingProvider, setTryingProvider] = useState('');
-  const [phase, setPhase] = useState('idle');
+  const [phase, setPhase] = useState(saved?.html ? 'ready' : 'idle');
   const [composerText, setComposerText] = useState('');
-  const [contextChip, setContextChip] = useState('');
-  const [versions, setVersions] = useState([]);
-  const [versionIndex, setVersionIndex] = useState(-1);
+  const [contextChip, setContextChip] = useState(saved?.design?.brandName || '');
+  const [versions, setVersions] = useState(restored.versions || []);
+  const [versionIndex, setVersionIndex] = useState(restored.versionIndex ?? -1);
 
-  const [boardLayout, setBoardLayout] = useState(INITIAL_BOARDS);
-  const [selectedBoard, setSelectedBoard] = useState('design');
+  const [boardLayout, setBoardLayout] = useState(restored.boardLayout || INITIAL_BOARDS);
+  const [selectedBoard, setSelectedBoard] = useState(restored.selectedBoard || 'design');
   const [previewDevice, setPreviewDevice] = useState('desktop');
   const [previewRefreshKey, setPreviewRefreshKey] = useState(0);
   const [toolMode, setToolMode] = useState('select');
-  const [zoom, setZoom] = useState(0.54);
-  const [pan, setPan] = useState({ x: 32, y: 36 });
+  const [zoom, setZoom] = useState(restored.zoom ?? 0.54);
+  const [pan, setPan] = useState(restored.pan || { x: 32, y: 36 });
   const [isPanning, setIsPanning] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
@@ -108,6 +231,7 @@ export default function Workspace() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authUser, setAuthUser] = useState(null);
   const [codeCopied, setCodeCopied] = useState(false);
+  const [saveStatus, setSaveStatus] = useState(work ? 'Saved' : '');
   const [collapsedThoughts, setCollapsedThoughts] = useState({});
 
   const canvasRef = useRef(null);
@@ -115,10 +239,12 @@ export default function Workspace() {
   const chatEndRef = useRef(null);
   const composerRef = useRef(null);
   const abortRef = useRef(null);
-  const startedPromptKeyRef = useRef('');
+  const startedPromptRef = useRef(Boolean(restored.started));
   const spaceDownRef = useRef(false);
   const dragActionRef = useRef(null);
-  const boardLayoutRef = useRef(INITIAL_BOARDS);
+  const boardLayoutRef = useRef(restored.boardLayout || INITIAL_BOARDS);
+  const resizeRef = useRef(null);
+  const saveRevision = useRef(0);
 
   useEffect(() => {
     boardLayoutRef.current = boardLayout;
@@ -225,14 +351,29 @@ export default function Workspace() {
     };
   }, []);
 
-  const runGeneration = useCallback(
-    async (promptText, modelId, existingHtml, existingTurns) => {
-      const trimmed = String(promptText || '').trim();
-      if (!trimmed) return;
+  const persistWork = useCallback((nextVersions, index, nextTurns, model) => {
+    const snapshot = nextVersions[index];
+    const record = workRecord({
+      id, owner, title: snapshot.design?.brandName || work?.title || snapshot.requests[0] || 'Untitled project',
+      model, versions: nextVersions, versionIndex: index, turns: nextTurns,
+    });
+    const revision = ++saveRevision.current;
+    setSaveStatus('Saving…');
+    const show = (status) => { if (saveRevision.current === revision) setSaveStatus(status); };
+    saveWorkLocally(record).then(() => {
+      show('Saved on this device');
+      syncWork(record).then((synced) => { if (synced) show('Synced'); })
+        .catch(() => show('Saved on device · sync unavailable'));
+    }).catch(() => show('Could not save project'));
+  }, [id, owner, work?.title]);
 
-      if (abortRef.current) {
-        abortRef.current.abort();
-      }
+  const runGeneration = useCallback(
+    async (promptText, modelId, previous = {}) => {
+      const trimmed = String(promptText || '').trim();
+      if (!trimmed || abortRef.current) return;
+
+      const { html: existingHtml = '', requests = [], turns: previousTurns = [], versions: previousVersions = [], design: previousDesign = null,
+        provider: previousProvider = '', versionIndex: previousVersion = -1 } = previous;
       const controller = new AbortController();
       abortRef.current = controller;
 
@@ -241,6 +382,7 @@ export default function Workspace() {
       const newTurn = {
         id: turnId,
         prompt: trimmed,
+        editing: Boolean(existingHtml),
         thinkingText: '',
         design: null,
         provider: '',
@@ -254,23 +396,12 @@ export default function Workspace() {
       setPhase('thinking');
       setUsedProvider('');
       setTryingProvider('');
-      setDisplayedCode('');
-      setCodingStarted(false);
-      setPreviewReady(false);
       if (!existingHtml) {
+        setDisplayedCode('');
+        setCodingStarted(false);
         setActiveDesign(null);
         setFullCode('');
         setContextChip('');
-      }
-
-      const historyPayload = [];
-      if (existingHtml && existingTurns.length > 0) {
-        const lastTurn = existingTurns[existingTurns.length - 1];
-        historyPayload.push({ role: 'user', content: lastTurn.prompt });
-        historyPayload.push({
-          role: 'assistant',
-          content: `Current HTML:\n${existingHtml.slice(0, 18000)}`,
-        });
       }
 
       const updateTurn = (updater) => {
@@ -278,13 +409,15 @@ export default function Workspace() {
       };
 
       let raw = '';
-      let streamError = '';
+      let completed = false;
       let codeTimer = null;
       let latestDesign = null;
+      let latestProvider = '';
+      let thinkingText = '';
 
       const flushCode = () => {
         codeTimer = null;
-        setDisplayedCode(cleanLiveHtml(raw));
+        if (abortRef.current === controller && !controller.signal.aborted) setDisplayedCode(cleanLiveHtml(raw));
       };
       const scheduleCode = () => {
         if (codeTimer === null) codeTimer = setTimeout(flushCode, 80);
@@ -296,7 +429,8 @@ export default function Workspace() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             model: modelId,
-            history: historyPayload,
+            history: recentRequests(requests),
+            currentHtml: existingHtml || undefined,
             prompt: trimmed,
           }),
           signal: controller.signal,
@@ -311,6 +445,8 @@ export default function Workspace() {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
+          if (abortRef.current !== controller) return;
+          controller.signal.throwIfAborted();
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
           buffer = lines.pop();
@@ -330,104 +466,134 @@ export default function Workspace() {
             if (event.type === 'provider_try') {
               setTryingProvider(event.provider || '');
             } else if (event.type === 'thinking_delta') {
-              updateTurn((turn) => ({
-                ...turn,
-                thinkingText: turn.thinkingText + (event.text || ''),
-              }));
+              thinkingText += event.text || '';
+              updateTurn((turn) => ({ ...turn, thinkingText }));
             } else if (event.type === 'design') {
               latestDesign = event.design;
-              setActiveDesign(event.design);
-              setContextChip(event.design.brandName || '');
-              setSelectedBoard('design');
-              fitBoards(['design']);
+              if (!existingHtml) {
+                setActiveDesign(event.design);
+                setContextChip(event.design.brandName || '');
+                setSelectedBoard('design');
+                fitBoards(['design']);
+              }
               updateTurn((turn) => ({
                 ...turn,
                 design: event.design,
                 provider: event.provider || turn.provider,
               }));
             } else if (event.type === 'meta') {
-              setUsedProvider(event.provider);
+              latestProvider = event.provider;
+              setUsedProvider(latestProvider);
               setTryingProvider('');
               setCodingStarted(true);
-              setSelectedBoard('code');
-              fitBoards(['design', 'code']);
+              if (!existingHtml) {
+                setSelectedBoard('code');
+                fitBoards(['design', 'code']);
+              }
               updateTurn((turn) => ({ ...turn, provider: event.provider }));
             } else if (event.type === 'error') {
-              streamError = event.message;
+              await reader.cancel().catch(() => {});
+              throw new Error(event.message || 'Generation failed');
+            } else if (event.type === 'done') {
+              completed = !existingHtml || event.mode === 'edit';
             } else if (event.type === 'delta') {
-              if (!receivedDelta) {
+              if (!receivedDelta && !existingHtml) {
                 receivedDelta = true;
                 setPhase('streaming');
                 setCodingStarted(true);
               }
               raw += event.text;
-              scheduleCode();
+              if (!existingHtml) scheduleCode();
             }
           }
         }
 
+        if (abortRef.current !== controller) return;
+        controller.signal.throwIfAborted();
         if (codeTimer) clearTimeout(codeTimer);
-        const finalHtml = cleanLiveHtml(raw);
-        if (!finalHtml) {
-          throw new Error(streamError || 'All AI providers failed to generate code');
+        const finalHtml = existingHtml ? raw : cleanLiveHtml(raw);
+        if (!completed || !/^(?:<!doctype html\b|<html\b)/i.test(finalHtml.trimStart()) || !/<\/html>\s*$/i.test(finalHtml)) {
+          throw new Error('Generation ended before a complete page was received.');
         }
 
+        setActiveDesign(latestDesign || previousDesign);
+        setContextChip((latestDesign || previousDesign)?.brandName || '');
+        setUsedProvider(latestProvider);
         setDisplayedCode(finalHtml);
         setFullCode(finalHtml);
         setPreviewReady(true);
         setPhase('ready');
         setSelectedBoard('preview');
-        setTimeout(() => fitBoards(['design', 'code', 'preview']), 40);
+        if (!existingHtml) fitBoards(['design', 'code', 'preview']);
 
-        const durationSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-        updateTurn((turn) => ({
-          ...turn,
+        const nextTurns = [...previousTurns, {
+          ...newTurn,
+          thinkingText,
           done: true,
-          durationSec,
-          summary: latestDesign?.thoughtSummary || '',
-        }));
-
-        setVersions((prev) => {
-          const next = [...prev, { html: finalHtml, design: latestDesign, prompt: trimmed }];
-          setVersionIndex(next.length - 1);
-          return next;
-        });
-
-        try {
-          await saveWork(latestDesign?.brandName || trimmed, finalHtml);
-        } catch {
-          console.warn('Could not persist work');
-        }
+          design: latestDesign,
+          provider: latestProvider,
+          durationSec: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
+          summary: existingHtml ? 'Updated the current page.' : latestDesign?.thoughtSummary || '',
+        }];
+        const nextVersions = [...previousVersions.slice(0, previousVersion + 1), {
+          html: finalHtml,
+          design: latestDesign || previousDesign,
+          provider: latestProvider,
+          requests: [...requests, trimmed],
+        }];
+        const nextIndex = nextVersions.length - 1;
+        setTurns(nextTurns);
+        setVersions(nextVersions);
+        setVersionIndex(nextIndex);
+        persistWork(nextVersions, nextIndex, nextTurns, modelId);
       } catch (err) {
-        if (codeTimer) clearTimeout(codeTimer);
-        if (err.name === 'AbortError') {
-          setPhase('ready');
-          updateTurn((turn) => ({ ...turn, done: true }));
-          return;
-        }
-        setPhase('error');
-        setTryingProvider('');
+        if (abortRef.current !== controller) return;
+        setActiveDesign(previousDesign);
+        setContextChip(previousDesign?.brandName || '');
+        setDisplayedCode(existingHtml);
+        setCodingStarted(Boolean(existingHtml));
+        setUsedProvider(previousProvider);
+        setComposerText((draft) => draft || trimmed);
+        setPhase(existingHtml ? 'ready' : 'error');
         updateTurn((turn) => ({
           ...turn,
           done: true,
-          error: err.message || 'Generation failed',
+          error: controller.signal.aborted ? 'Generation stopped.' : err.message || 'Generation failed',
         }));
+      } finally {
+        if (codeTimer) clearTimeout(codeTimer);
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setTryingProvider('');
+        }
       }
     },
-    [fitBoards],
+    [fitBoards, persistWork],
   );
 
   useEffect(() => {
-    const promptVal = initialState.prompt;
-    if (!promptVal) return;
-    const key = `${promptVal}::${initialState.model || ''}`;
-    if (startedPromptKeyRef.current === key) return;
+    if (!initialPrompt || startedPromptRef.current) return;
     const timer = setTimeout(() => {
-      startedPromptKeyRef.current = key;
-      runGeneration(promptVal, initialState.model || 'groq-gpt120b', '', []);
+      startedPromptRef.current = true;
+      runGeneration(initialPrompt, initialModel);
     }, 0);
     return () => clearTimeout(timer);
-  }, [initialState.prompt, initialState.model, runGeneration]);
+  }, [initialPrompt, initialModel, runGeneration]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(canvasKey, JSON.stringify({ boardLayout, selectedBoard, pan, zoom }));
+    } catch {
+      return;
+    }
+  }, [canvasKey, boardLayout, selectedBoard, pan, zoom]);
+
+  useEffect(() => () => {
+    const controller = abortRef.current;
+    abortRef.current = null;
+    controller?.abort();
+    saveRevision.current++;
+  }, []);
 
   useEffect(() => {
     if (phase === 'streaming' && codePreRef.current) {
@@ -444,7 +610,7 @@ export default function Workspace() {
     try {
       return Prism.highlight(displayedCode, Prism.languages.html, 'html');
     } catch {
-      return displayedCode;
+      return Prism.util.encode(displayedCode);
     }
   }, [displayedCode]);
 
@@ -475,40 +641,42 @@ document.addEventListener('click', function(e) {
 
   const handleSend = (overridePrompt) => {
     const text = typeof overridePrompt === 'string' ? overridePrompt : composerText;
-    if (!text.trim() || phase === 'thinking' || phase === 'streaming') return;
+    if (!text.trim() || abortRef.current) return;
     if (typeof overridePrompt !== 'string') setComposerText('');
-    runGeneration(text, selectedModel, fullCode, turns);
+    runGeneration(text, selectedModel, {
+      html: fullCode,
+      requests: versions[versionIndex]?.requests || [],
+      versions,
+      turns,
+      design: activeDesign,
+      provider: usedProvider,
+      versionIndex,
+    });
   };
 
   const handleStop = () => {
     abortRef.current?.abort();
   };
 
-  const handleUndo = () => {
-    if (versionIndex <= 0) return;
-    const prevIdx = versionIndex - 1;
-    const snap = versions[prevIdx];
-    setVersionIndex(prevIdx);
+  const restoreVersion = (index) => {
+    if (abortRef.current || index < 0 || index >= versions.length) return;
+    const snap = versions[index];
+    setVersionIndex(index);
     setFullCode(snap.html);
     setDisplayedCode(snap.html);
     setPreviewReady(true);
     setCodingStarted(true);
-    if (snap.design) setActiveDesign(snap.design);
+    setActiveDesign(snap.design);
+    setContextChip(snap.design?.brandName || '');
+    setUsedProvider(snap.provider);
+    persistWork(versions, index, turns, selectedModel);
   };
 
-  const handleRedo = () => {
-    if (versionIndex >= versions.length - 1) return;
-    const nextIdx = versionIndex + 1;
-    const snap = versions[nextIdx];
-    setVersionIndex(nextIdx);
-    setFullCode(snap.html);
-    setDisplayedCode(snap.html);
-    setPreviewReady(true);
-    setCodingStarted(true);
-    if (snap.design) setActiveDesign(snap.design);
-  };
+  const handleUndo = () => restoreVersion(versionIndex - 1);
+  const handleRedo = () => restoreVersion(versionIndex + 1);
 
   const handleCanvasWheel = (e) => {
+    if (resizeRef.current) return;
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       const rect = canvasRef.current.getBoundingClientRect();
@@ -549,6 +717,47 @@ document.addEventListener('click', function(e) {
       originY: pan.y,
     };
   };
+
+  const setBoardSize = (key, corner, origin, dx, dy) => {
+    setBoardLayout((layout) => ({ ...layout, [key]: resizeBoard(origin || layout[key], corner, dx, dy) }));
+  };
+
+  const renderResizeHandles = (key) =>
+    Object.entries(CORNERS).map(([corner, label]) => (
+      <button
+        key={corner}
+        type="button"
+        className={`ws-handle ws-handle--${corner}`}
+        aria-label={`Resize ${BOARD_LABELS[key]} from ${label}`}
+        onFocus={() => setSelectedBoard(key)}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || resizeRef.current) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          resizeRef.current = { pointerId: e.pointerId, origin: boardLayout[key], x: e.clientX, y: e.clientY, zoom };
+          setSelectedBoard(key);
+          setIsResizing(true);
+        }}
+        onPointerMove={(e) => {
+          const resize = resizeRef.current;
+          if (resize?.pointerId !== e.pointerId) return;
+          setBoardSize(key, corner, resize.origin, (e.clientX - resize.x) / resize.zoom, (e.clientY - resize.y) / resize.zoom);
+        }}
+        onLostPointerCapture={(e) => {
+          if (resizeRef.current?.pointerId !== e.pointerId) return;
+          resizeRef.current = null;
+          setIsResizing(false);
+        }}
+        onKeyDown={(e) => {
+          const direction = RESIZE_KEYS[e.key];
+          if (!direction) return;
+          e.preventDefault();
+          const step = e.shiftKey ? 40 : 10;
+          setBoardSize(key, corner, null, direction[0] * step, direction[1] * step);
+        }}
+      />
+    ));
 
   const startBoardDrag = (key, e) => {
     e.stopPropagation();
@@ -608,22 +817,7 @@ document.addEventListener('click', function(e) {
       .catch(() => {});
   };
 
-  const resetSession = () => {
-    abortRef.current?.abort();
-    setTurns([]);
-    setActiveDesign(null);
-    setDisplayedCode('');
-    setFullCode('');
-    setCodingStarted(false);
-    setPreviewReady(false);
-    setUsedProvider('');
-    setTryingProvider('');
-    setContextChip('');
-    setPhase('idle');
-    setVersions([]);
-    setVersionIndex(-1);
-    setBoardLayout(INITIAL_BOARDS);
-  };
+  const startNewProject = () => navigate('/workspace');
 
   const latestTurn = turns[turns.length - 1];
   const suggestions = latestTurn?.done && !latestTurn?.error && Array.isArray(activeDesign?.suggestions)
@@ -631,7 +825,7 @@ document.addEventListener('click', function(e) {
     : [];
   const lineCount = displayedCode ? displayedCode.split('\n').length : 0;
   const activeModelObj = models.find((m) => m.id === selectedModel) || models[0];
-  const projectTitle = activeDesign?.brandName || 'Sable Workspace';
+  const projectTitle = activeDesign?.brandName || work?.title || 'Sable Workspace';
 
   return (
     <div className="ws-root">
@@ -647,6 +841,7 @@ document.addEventListener('click', function(e) {
           </button>
 
           <span className="ws-topbar__title">{projectTitle}</span>
+          {saveStatus && <span className="ws-save-status" role="status">{saveStatus}</span>}
 
           {menuOpen && (
             <div className="ws-menu-dropdown" onMouseLeave={() => setMenuOpen(false)}>
@@ -772,9 +967,9 @@ document.addEventListener('click', function(e) {
             <button
               type="button"
               className="ws-icon-btn"
-              onClick={resetSession}
-              title="New session"
-              aria-label="New session"
+              onClick={startNewProject}
+              title="New project"
+              aria-label="New project"
             >
               <Sparkles size={15} />
             </button>
@@ -802,11 +997,13 @@ document.addEventListener('click', function(e) {
                         <span className="ws-thinking-toggle__left">
                           <Lightbulb size={13} />
                           <span>
-                            {turn.done
-                              ? `Thought for ${turn.durationSec}s`
-                              : turn.design
-                                ? 'Writing code...'
-                                : 'Thinking about design...'}
+                            {turn.editing
+                              ? 'Editing the current page…'
+                              : turn.done
+                                ? `Thought for ${turn.durationSec}s`
+                                : turn.design
+                                  ? 'Writing code...'
+                                  : 'Thinking about design...'}
                           </span>
                         </span>
                         {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
@@ -858,65 +1055,67 @@ document.addEventListener('click', function(e) {
           </div>
 
           <div className="ws-composer-wrap">
-            <div className="ws-composer">
-              {contextChip && (
-                <div className="ws-context-chip">
-                  <Monitor size={12} />
-                  <span>{contextChip}</span>
-                  <button
-                    type="button"
-                    onClick={() => setContextChip('')}
-                    aria-label="Remove context tag"
-                  >
-                    <X size={11} />
-                  </button>
-                </div>
-              )}
-
-              <textarea
-                ref={composerRef}
-                value={composerText}
-                onChange={(e) => setComposerText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-                placeholder="What would you like to change or create?"
-                rows={2}
-              />
-
-              <div className="ws-composer__footer">
-                <span className="ws-composer__meta">{activeModelObj?.label}</span>
-                {phase === 'thinking' || phase === 'streaming' ? (
-                  <button
-                    type="button"
-                    className="ws-send-btn ws-send-btn--stop"
-                    onClick={handleStop}
-                    title="Stop generation"
-                  >
-                    <Square size={12} fill="currentColor" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="ws-send-btn"
-                    onClick={() => handleSend()}
-                    disabled={!composerText.trim()}
-                    title="Send prompt"
-                  >
-                    <ArrowUp size={15} />
-                  </button>
+            <ElectricBorder color="#a5a7ff" borderRadius={16} thickness={1.1} chaos={0.32} spread={0.34} strands={2} speed={0.64}>
+              <div className="ws-composer">
+                {contextChip && (
+                  <div className="ws-context-chip">
+                    <Monitor size={12} />
+                    <span>{contextChip}</span>
+                    <button
+                      type="button"
+                      onClick={() => setContextChip('')}
+                      aria-label="Remove context tag"
+                    >
+                      <X size={11} />
+                    </button>
+                  </div>
                 )}
+
+                <textarea
+                  ref={composerRef}
+                  value={composerText}
+                  onChange={(e) => setComposerText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  placeholder={fullCode ? 'What would you like to change?' : 'What would you like to create?'}
+                  rows={2}
+                />
+
+                <div className="ws-composer__footer">
+                  <span className="ws-composer__meta">{activeModelObj?.label}</span>
+                  {phase === 'thinking' || phase === 'streaming' ? (
+                    <button
+                      type="button"
+                      className="ws-send-btn ws-send-btn--stop"
+                      onClick={handleStop}
+                      title="Stop generation"
+                    >
+                      <Square size={12} fill="currentColor" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="ws-send-btn"
+                      onClick={() => handleSend()}
+                      disabled={!composerText.trim()}
+                      title="Send prompt"
+                    >
+                      <ArrowUp size={15} />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            </ElectricBorder>
           </div>
         </aside>
 
         <main
           ref={canvasRef}
-          className={`ws-canvas ${isPanning ? 'is-panning' : ''} ${toolMode === 'select' ? 'is-select-mode' : ''}`}
+          className={`ws-canvas ${isResizing ? 'is-resizing' : ''} ${isPanning ? 'is-panning' : ''} ${toolMode === 'select' ? 'is-select-mode' : ''}`}
           style={{
             backgroundImage:
               'radial-gradient(circle, rgba(255, 255, 255, 0.16) 1px, transparent 1px)',
@@ -931,6 +1130,7 @@ document.addEventListener('click', function(e) {
             data-canvas-stage="true"
             style={{
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+              '--ws-zoom': zoom,
             }}
           >
             {activeDesign && (
@@ -940,6 +1140,7 @@ document.addEventListener('click', function(e) {
                   left: boardLayout.design.x,
                   top: boardLayout.design.y,
                   width: boardLayout.design.width,
+                  height: boardLayout.design.height,
                 }}
                 onMouseDown={(e) => {
                   e.stopPropagation();
@@ -967,15 +1168,10 @@ document.addEventListener('click', function(e) {
                   </div>
                 </div>
                 <div className="ws-board__frame">
-                  {selectedBoard === 'design' && (
-                    <>
-                      <span className="ws-handle ws-handle--tl" />
-                      <span className="ws-handle ws-handle--tr" />
-                      <span className="ws-handle ws-handle--bl" />
-                      <span className="ws-handle ws-handle--br" />
-                    </>
-                  )}
-                  <DesignSystemBoard design={activeDesign} />
+                  {renderResizeHandles('design')}
+                  <div className="ws-design-scroll">
+                    <DesignSystemBoard design={activeDesign} />
+                  </div>
                 </div>
               </section>
             )}
@@ -1014,15 +1210,8 @@ document.addEventListener('click', function(e) {
                   </div>
                 </div>
 
-                <div className="ws-board__frame" style={{ height: '100%' }}>
-                  {selectedBoard === 'code' && (
-                    <>
-                      <span className="ws-handle ws-handle--tl" />
-                      <span className="ws-handle ws-handle--tr" />
-                      <span className="ws-handle ws-handle--bl" />
-                      <span className="ws-handle ws-handle--br" />
-                    </>
-                  )}
+                <div className="ws-board__frame">
+                  {renderResizeHandles('code')}
                   <div className="ws-code-shell">
                     <div className="ws-code-bar">
                       <div className="ws-code-bar__left">
@@ -1097,49 +1286,44 @@ document.addEventListener('click', function(e) {
                   </div>
                 </div>
 
-                <div className="ws-board__frame" style={{ height: '100%' }}>
+                <div className="ws-board__frame">
+                  {renderResizeHandles('preview')}
                   {selectedBoard === 'preview' && (
-                    <>
-                      <span className="ws-handle ws-handle--tl" />
-                      <span className="ws-handle ws-handle--tr" />
-                      <span className="ws-handle ws-handle--bl" />
-                      <span className="ws-handle ws-handle--br" />
-                      <div className="ws-board-side-actions">
-                        <button
-                          type="button"
-                          className="ws-tool-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            focusBoard('preview');
-                          }}
-                          title="Zoom to preview"
-                        >
-                          <Maximize2 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="ws-tool-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setPreviewRefreshKey((k) => k + 1);
-                          }}
-                          title="Reload preview"
-                        >
-                          <RefreshCw size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="ws-tool-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setFullscreenOpen(true);
-                          }}
-                          title="Open fullscreen preview"
-                        >
-                          <ExternalLink size={14} />
-                        </button>
-                      </div>
-                    </>
+                    <div className="ws-board-side-actions">
+                      <button
+                        type="button"
+                        className="ws-tool-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          focusBoard('preview');
+                        }}
+                        title="Zoom to preview"
+                      >
+                        <Maximize2 size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="ws-tool-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPreviewRefreshKey((k) => k + 1);
+                        }}
+                        title="Reload preview"
+                      >
+                        <RefreshCw size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="ws-tool-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFullscreenOpen(true);
+                        }}
+                        title="Open fullscreen preview"
+                      >
+                        <ExternalLink size={14} />
+                      </button>
+                    </div>
                   )}
 
                   <div className="ws-preview-shell">
@@ -1153,7 +1337,7 @@ document.addEventListener('click', function(e) {
                         {(activeDesign?.brandName || 'preview').toLowerCase().replace(/\s+/g, '-')}.local
                       </span>
                       <span style={{ fontSize: 10.5, color: '#71717a' }}>
-                        {previewDevice === 'desktop' ? '1280 × 800' : '390 × 844'}
+                        {(previewDevice === 'desktop' ? boardLayout.preview.width : Math.min(390, boardLayout.preview.width - 32))} px
                       </span>
                     </div>
 
@@ -1164,7 +1348,7 @@ document.addEventListener('click', function(e) {
                         key={previewRefreshKey}
                         title="live-preview"
                         srcDoc={previewHtml}
-                        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+                        sandbox="allow-scripts allow-forms allow-popups allow-modals"
                       />
                     </div>
                   </div>

@@ -50,6 +50,7 @@ DESIGN PHILOSOPHY & RULES:
    - Use fluid type and spacing with clamp() where useful. Prevent horizontal overflow. Reflow navigation, grids, and hero composition cleanly on mobile.
    - Maintain strong text contrast, visible keyboard focus, descriptive accessible labels, correct button/link semantics, and reduced-motion support for animations.
    - Keep the output self-contained: inline CSS and vanilla JavaScript only. No React, build steps, external component libraries, fake controls, or dependencies beyond suitable font/image URLs.
+   - Privately review the finished page at desktop and narrow mobile widths. Check the main action, actual navigation targets, text contrast, spacing rhythm, and alignment. Remove filler copy and any UI that does not help the visitor.
    - Ensure every visible link and control has a sensible, working action. Validate forms client-side and provide visible success/error feedback where relevant.
 
 6. STRICT NO-COMMENT RULE (MANDATORY):
@@ -245,26 +246,38 @@ async function openaiCall(url, key, model, messages, signal, maxTokens = 8192) {
   return data.choices[0].message.content
 }
 
-async function* sseDeltas(res, extract) {
+async function* sseDeltas(res, extract, finishReason, successReason) {
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
-  let buf = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buf += decoder.decode(value, { stream: true })
-    const lines = buf.split(/\r?\n/)
-    buf = lines.pop()
-    for (const line of lines) {
-      const t = line.trim()
-      if (!t.startsWith('data:')) continue
-      const payload = t.slice(5).trim()
-      if (!payload || payload === '[DONE]') continue
-      let json
-      try { json = JSON.parse(payload) } catch { continue }
-      const text = extract(json)
-      if (text) yield text
+  let buffer = ''
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      buffer += decoder.decode(value, { stream: !done })
+      const lines = buffer.split(/\r?\n/)
+      buffer = done ? '' : lines.pop()
+      for (const line of lines) {
+        const trimmed = line.trim()
+        if (!trimmed.startsWith('data:')) continue
+        const payload = trimmed.slice(5).trim()
+        if (!payload) continue
+        if (payload === '[DONE]' && successReason === 'stop') return
+        let event
+        try { event = JSON.parse(payload) } catch { continue }
+        if (event?.error) throw new Error('The AI provider returned a streaming error.')
+        const reason = finishReason(event)
+        if (reason && reason !== successReason) {
+          throw new Error('The AI provider ended generation early (' + reason + ').')
+        }
+        const delta = extract(event)
+        if (delta) yield delta
+        if (reason === successReason) return
+      }
+      if (done) throw new Error('The AI provider disconnected before finishing.')
     }
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
   }
 }
 
@@ -284,7 +297,12 @@ async function* openaiStream(url, key, model, messages, signal, maxTokens = 8192
     console.error(`[${model} stream] ${res.status}:`, err?.error?.message || err?.message || '')
     throw new Error(`${res.status}`)
   }
-  yield* sseDeltas(res, j => j?.choices?.[0]?.delta?.content || j?.choices?.[0]?.text || '')
+  yield* sseDeltas(
+    res,
+    event => event?.choices?.[0]?.delta?.content || event?.choices?.[0]?.text,
+    event => event?.choices?.[0]?.finish_reason,
+    'stop'
+  )
 }
 
 async function geminiCall(messages, signal) {
@@ -342,13 +360,19 @@ async function* geminiStream(messages, signal) {
         console.error(`[gemini stream] ${model} ${res.status}:`, JSON.stringify(err))
         continue
       }
-      for await (const delta of sseDeltas(res, j => j?.candidates?.[0]?.content?.parts?.[0]?.text || '')) {
+      const deltas = sseDeltas(
+        res,
+        event => event?.candidates?.[0]?.content?.parts?.[0]?.text,
+        event => event?.candidates?.[0]?.finishReason,
+        'STOP'
+      )
+      for await (const delta of deltas) {
         emitted = true
         yield delta
       }
       if (emitted) return
     } catch (e) {
-      if (e.name === 'AbortError') throw e
+      if (e.name === 'AbortError' || emitted) throw e
       console.error(`[gemini stream] ${model} error:`, e.message)
     }
   }
@@ -505,7 +529,73 @@ export async function generate(selectedId, history, prompt) {
   throw new Error('All providers failed')
 }
 
-export async function* generateStream(selectedId, history, prompt, signal) {
+function applyPageEdits(html, response) {
+  const parsed = parseJsonResponse(response)
+  if (!Array.isArray(parsed?.edits) || !parsed.edits.length || parsed.edits.length > 40) {
+    throw new Error('The model did not return a valid edit.')
+  }
+
+  let updated = html
+  for (const { find, replace } of parsed.edits) {
+    if (typeof find !== 'string' || !find || typeof replace !== 'string' || find === replace || find.trim() === updated.trim()) {
+      throw new Error('The model returned an invalid replacement.')
+    }
+    const start = updated.indexOf(find)
+    if (start < 0 || updated.indexOf(find, start + 1) !== -1) {
+      throw new Error('A replacement did not uniquely match the current page.')
+    }
+    updated = updated.slice(0, start) + replace + updated.slice(start + find.length)
+  }
+
+  if (updated === html || updated.length > 160000 ||
+    !/^(?:<!doctype html\b|<html\b)/i.test(updated.trimStart()) || !/<\/html>\s*$/i.test(updated)) {
+    throw new Error('The edit did not produce a complete updated page.')
+  }
+  return updated
+}
+
+async function* editPage(selectedId, history, prompt, currentHtml, signal) {
+  if (typeof currentHtml !== 'string' || !currentHtml.trim() || currentHtml.length > 160000) {
+    throw new Error('The current HTML must be a nonempty document under 160,000 characters.')
+  }
+  const messages = [
+    {
+      role: 'system',
+      content: 'Edit the existing single HTML document in place. Apply only the latest request. Use prior requests as project context and use the current HTML as the source of truth. Preserve everything unrelated to this edit, including branding, layout, styles, scripts, and prior edits. When asked to polish the design, improve visual hierarchy, typography, spacing, contrast, and responsive behavior through focused changes to the current design. Return only a JSON object {"edits":[{"find":"exact unique text copied verbatim from the current HTML","replace":"replacement text"}]}. Use the smallest unique exact matches, including whitespace and punctuation. To insert content, replace a short unique anchor with itself plus the new content. For deletion, use an empty replacement. Apply edits sequentially. Never return or replace the entire document. Do not add code comments.'
+    },
+    { role: 'user', content: JSON.stringify({ previousRequests: history, currentHtml, request: prompt }) }
+  ]
+
+  let failure
+  for (const provider of providerOrder(selectedId)) {
+    signal?.throwIfAborted()
+    yield { type: 'provider_try', stage: 'edit', provider: provider.label }
+    try {
+      let response = ''
+      const timeout = AbortSignal.timeout(45000)
+      const editSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
+      for await (const delta of provider.stream(messages, editSignal)) response += delta
+      const html = applyPageEdits(currentHtml, response)
+      yield { type: 'meta', provider: provider.label }
+      yield { type: 'delta', text: html }
+      yield { type: 'done', mode: 'edit', provider: provider.label }
+      return
+    } catch (error) {
+      if (signal?.aborted || error.name === 'AbortError') throw error
+      failure = error
+      console.log(`Edit failed: ${provider.label} — ${error.message}`)
+    }
+  }
+
+  throw new Error('Could not apply the edit to the current page. ' + (failure?.message || 'Try again.'))
+}
+
+export async function* generateStream(selectedId, history, prompt, signal, currentHtml) {
+  if (currentHtml !== undefined) {
+    yield* editPage(selectedId, history, prompt, currentHtml, signal)
+    return
+  }
+
   let design = null
   let preferredProviderId = selectedId
 

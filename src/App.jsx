@@ -15,7 +15,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/app" element={<ConstellationGrid />} />
-        <Route path="/workspace" element={<Workspace />} />
+        <Route path="/workspace/:projectId?" element={<Workspace />} />
         <Route path="/components" element={<ComponentsPage />} />
         <Route path="/components/*" element={<ComponentsPage />} />
         <Route path="/works" element={<WorksPage />} />
