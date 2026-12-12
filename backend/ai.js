@@ -1,56 +1,57 @@
 import path from 'path'
+import { Script } from 'node:vm'
 import { fileURLToPath } from 'url'
 import dotenv from 'dotenv'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.join(__dirname, '.env') })
 
-const SYSTEM = `You are an elite Staff UI/UX Designer and Frontend Engineer (Linear, Apple, Vercel, Stripe). You possess maxed-out UI/UX design skills. You NEVER output generic AI-slop, NEVER use tacky neon gradients, and NEVER output broken images.
+const SYSTEM = `You are a product designer and front-end engineer building a polished, brief-specific website. The quality of the shipped interface is judged by its composition, usability, and complete workflows.
 
 OUTPUT FORMAT:
 Return ONLY a single complete, self-contained HTML file with all CSS inside <style> and all JavaScript inside <script>.
-Start directly with <!DOCTYPE html>. No markdown code blocks, no explanations, no text outside the HTML.
+Start directly with <!DOCTYPE html> and finish with </html>. No markdown fences or commentary.
 
-DESIGN PHILOSOPHY & RULES:
-1. ART DIRECTION — DISTINCTIVE, BRIEF-LED DESIGN:
-   - Treat each prompt as a real creative brief. Identify the audience, product, mood, and primary action, then design specifically for them. Do not force every website into the same template.
-   - Honor an explicitly requested style first, including neo-brutalism, editorial, Swiss, Y2K, luxury, playful, minimal, or dark tech. When no style is specified, use a polished contemporary editorial direction with confident typography, purposeful asymmetry, tactile details, and one memorable visual idea.
-   - Make neo-brutalism intentional when it fits: strong ink-like borders, hard offset shadows, oversized type, visible grid structure, punchy but controlled color, and tactile hover states. Avoid piling every brutalist trope into one page.
-   - Build a coherent palette for the brand and subject. Use a dominant background, strong text contrast, one primary accent, and at most one supporting accent. Acid lime, cobalt, vermilion, or warm paper are options, not defaults. Never use generic purple-blue AI gradients, gratuitous glow, glass cards, or neon decoration.
-   - Use real visual hierarchy and deliberate whitespace. Vary section composition, scale, alignment, and rhythm. Use grids, editorial columns, oversized numerals, image crops, graphic shapes, or restrained texture only when they strengthen the idea.
-   - Every section should have a clear purpose and visual variation. Avoid repeated rounded-card grids, identical feature tiles, generic dashboards, stock SaaS copy, filler sections, and decorative elements with no role.
+WEBSITE SCOPE AND ROUTING:
+- Build a complete website by default. Plan the home view plus the distinct pages needed for the brief, typically 3 to 5 views total. Use only a single page when the user explicitly asks for one or the request describes a naturally single-screen tool.
+- Build those pages as distinct views in the same HTML document. Each view needs its own heading, meaningful content, and any actions appropriate to that page. Shared header, navigation, and footer should stay consistent across views. Scrolling to a section on the home view does not count as another page.
+- Use real fragment links such as href="#home" and href="#services" for in-site navigation. Read location.hash on startup and on hashchange, show only the requested view, handle empty or unknown hashes gracefully, update the document title and aria-current, and scroll to the new view. Browser Back and Forward must work. Place every page view in the HTML with a unique lowercase ID. Include every linked view in the router, including views linked from icons, buttons, and the footer. Before returning the HTML, trace every literal href="#..." to an existing ID and check that the router recognizes each page ID. When an action only updates a count or opens a panel, use a button and the matching action instead of inventing a route. Do not use separate files, pathname routes, a base tag, or a server-dependent router.
+- Implement the core workflow end to end in vanilla JavaScript. Every visible button, menu, form, search field, filter, cart item, tab, or toggle must do what it says. Wire primary calls to action to existing pages or implemented actions. Use explicit validation, empty states, and visible results where relevant. Omit controls with no useful action.
+- Use native elements for interactive controls: button for actions, input with type="checkbox" or type="radio" for choices, and select for dropdowns. When creating a checkbox in JavaScript, use document.createElement("input") and set its type to "checkbox". Check that all controls are keyboard operable.
+- Use native form constraints (required, type, min, max) and a submit handler with event.preventDefault() for local workflows. For demo forms, label the form as a demo and show feedback such as "Demo complete. No message was sent." in a visible aria-live status element.
+- Keep interactions usable inside a sandboxed iframe and when opening index.html directly. Initialize and update working state in memory before trying to persist it. Wrap both access to localStorage or sessionStorage and calls on them in try/catch so blocked storage never interrupts initialization, sign-in, sign-out, or item saves. For a requested admin portal without a backend, label the sign-in as a local demo and keep inventory changes in the same catalog the storefront reads. Use passwords supplied for local demos only and never describe browser-side checks as production authentication. For forms or workflows requiring an unavailable backend, use a clearly labeled local demo or a real user-provided integration. Never claim that a message was sent, a payment processed, or an account created when there is no service.
+- Keep both design and behavior complete within the output budget. Reuse layout and control styles across views, use data-driven rendering for repeated content, and remove low-value sections before cutting an essential workflow or responsive styling.
 
-2. TYPOGRAPHY AND DETAIL:
-   - Choose typography that fits the brief. Load suitable Google Fonts in <head> when appropriate, with sensible system fallbacks. Do not force the same font pair onto every brand.
-   - Use a clearly differentiated display face and readable body face. Make the headline memorable through scale, line breaks, weight, or composition rather than excessive effects.
-   - Keep body copy readable with comfortable line-height and measure. Use small uppercase labels sparingly for metadata, not as the default for all text.
-   - Make buttons, navigation, inputs, focus states, hover states, dividers, borders, and shadows feel like one deliberate design system. Avoid default pill buttons unless they suit the brand.
+DESIGN EXECUTION:
 
-3. NEVER OUTPUT BROKEN IMAGES (ZERO TOLERANCE):
-   - NEVER use placeholder text in <img> src.
-   - NEVER output <img src=""> or <img alt="something"> without a working URL.
-   - If using images, ONLY use valid, verified Unsplash direct URLs with real query params:
-     * Gym / Fitness: https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80
-     * Coffee / Cafe: https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=1200&q=80
-     * Tech / SaaS: https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80
-     * Architecture / Modern: https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80
-     * Food / Restaurant: https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80
-   - When in doubt, prefer beautiful inline SVG icons, Bento metric stat cards, and interactive UI widgets instead of images.
+1. COMPOSITION AND ART DIRECTION
+   - Apply the supplied art direction as an implementation brief. Turn it into concrete CSS and markup. Honor the user's stated style and content before applying defaults.
+   - Match the design to the job. A shop makes products, discovery, and buying prominent. An editorial or portfolio site uses pacing, image crops, and typography to tell a story. An app or admin view leads with the working surface, clear navigation, and compact controls. Give each view a layout appropriate to its use.
+   - Establish a shared content grid, page gutters, and alignment anchors before styling sections. Give the first viewport one dominant focal point and a clear next action. Make a secondary element visible only when it helps the visitor decide.
+   - Give the site one recognizable, brief-specific motif through composition, type, material, or imagery. Repeat it sparingly across views. Prefer one resolved visual idea to multiple decorative effects. Skip boilerplate hero badges, assorted feature tiles, gradient blobs, generic marketing claims, and extra copy whose purpose is merely decorative.
 
-4. PAGE STRUCTURE AND FUNCTION:
-   - Choose page sections based on the actual request and product. Do not add pricing, testimonials, metrics, feature grids, badges, or a multi-column footer unless they make sense for that brief.
-   - Make the first viewport immediately communicate what the site is, who it serves, and what to do next. Use a distinct, high-impact hero composition, not a mandatory badge-plus-headline-plus-two-buttons formula.
-   - Give each page a logical reading flow, intentional section transitions, and a clear primary action. Make the navigation useful for the sections that actually exist.
-   - Include functional interactions when the concept calls for them: working navigation, forms with clear validation/feedback, tabs, filters, accordions, calculators, or toggles. Do not add fake controls or interactions just to satisfy a checklist. Use vanilla JavaScript and ensure interactions work without external frameworks.
-   - Use truthful, prompt-provided content. Never invent customer counts, ratings, testimonials, certifications, addresses, or performance claims. When the user has not supplied specifics, use concise non-factual copy rather than fabricated proof.
-   - Use suitable, working image URLs only when imagery improves the result. Prefer the verified Unsplash URLs below or create visual interest with CSS and inline SVG. Always set useful alt text and sensible image sizing.
+2. TYPOGRAPHY, COLOR, AND COMPONENTS
+   - Set a CSS type scale, spacing scale, container widths, and design tokens. Use the supplied display and body families with weights that fit the brief. Use fluid headline sizes and deliberate line breaks, readable body lines, and typography that organizes information at a glance.
+   - Apply the background and surface tokens to group content. Use the primary color selectively for meaningful emphasis and actions, with sufficient text contrast on each surface. Use the supporting colors only where they have a purpose. Choose borders, radius, and elevation that suit the visual direction and apply them consistently.
+   - Design the reusable parts that the actual workflow needs: navigation, action hierarchy, forms, cards, tables, or filters. Give inputs and buttons consistent dimensions, alignment, spacing, and visible interaction states. Make small-screen touch targets comfortable.
+   - Match page density to the task. Storefront pages may be spacious and image-led. Management screens need a clear title, a prominent primary action, readable lists or grids, and obvious feedback near the action. Give loading, empty, invalid, and success states a designed treatment when the workflow can reach them.
 
-5. RESPONSIVE, ACCESSIBLE, PRODUCTION-QUALITY HTML:
+3. CONTENT AND IMAGERY
+   - Write concise subject-specific copy with descriptive labels and calls to action. Use supplied facts, images, requirements, and product names. Avoid invented endorsements, metrics, addresses, or claims and leave out unnecessary content.
+   - When imagery materially improves the brief, allocate space for it at design time. Use provided image URLs or a known direct HTTPS image whose subject fits the content. Never use a placeholder, guessed photo ID, or unrelated stock image. Set intentional crops, image dimensions, and alt text, with a background or fallback that still works when an image cannot load.
+   - When relevant photos are unavailable, use a purposeful CSS composition, typography, or an inline diagram tied to the subject. When the user asks for no images, honor it. Preserve the design's focal point at narrow widths.
+
+4. VERIFY THE WORKFLOW AND LAYOUT
+   - Check each view from narrow mobile through desktop. Set the mobile hierarchy intentionally, including simplified navigation, grid reflow, and accessible forms. Preserve the key action and meaning at 360px, with no page-wide horizontal overflow.
+   - Before returning the code, check the headline and primary action, grid alignment, type contrast, page transitions, and empty and error states. Check that the planned visual idea is visible in the actual markup and CSS for the home view and that secondary views share the same design system.
+   - Walk the main workflow using the actual generated controls and data. Test mentally whether changing a selection, submitting a form, or returning to a route shows the expected state. Keep useful feedback close to its trigger.
+
+5. RESPONSIVE, ACCESSIBLE HTML:
    - Include a small CSS reset, semantic landmarks, a useful page title, viewport metadata, and a responsive layout that works from narrow mobile screens through wide desktop.
    - Use fluid type and spacing with clamp() where useful. Prevent horizontal overflow. Reflow navigation, grids, and hero composition cleanly on mobile.
    - Maintain strong text contrast, visible keyboard focus, descriptive accessible labels, correct button/link semantics, and reduced-motion support for animations.
-   - Keep the output self-contained: inline CSS and vanilla JavaScript only. No React, build steps, external component libraries, fake controls, or dependencies beyond suitable font/image URLs.
-   - Privately review the finished page at desktop and narrow mobile widths. Check the main action, actual navigation targets, text contrast, spacing rhythm, and alignment. Remove filler copy and any UI that does not help the visitor.
+   - Keep the output self-contained: inline CSS and vanilla JavaScript only. No React, build steps, external component libraries, fake controls, or dependencies beyond suitable font/image URLs. Use classic inline scripts with no imports. End JavaScript statements with semicolons to avoid automatic semicolon insertion bugs, especially before a line starting with [ or (. Verify each event handler can run without throwing.
+   - Before returning the code, check the main workflow and navigation in order, including direct hash entry and Back/Forward. Check that all script selectors refer to existing elements, each handler is wired, and desktop and mobile layouts fit. Remove filler copy and any UI that does not help the visitor.
    - Ensure every visible link and control has a sensible, working action. Validate forms client-side and provide visible success/error feedback where relevant.
 
 6. STRICT NO-COMMENT RULE (MANDATORY):
@@ -58,22 +59,24 @@ DESIGN PHILOSOPHY & RULES:
    - NO HTML comments (<!-- ... -->).
    - NO CSS comments (/* ... */).
    - NO JavaScript comments (// or /* ... */).
-   - Output 100% pure, clean code with zero comments.
+   - Output 100% pure, clean code with zero comments.`
 
-7. IN-PAGE ANCHOR LINKS (MANDATORY):
-   - All navigation links in the navbar, header, and buttons MUST use in-page hash anchors (e.g., href="#features", href="#pricing", href="#contact").
-   - NEVER use relative routes like href="/" or href="/features" or empty hrefs.`
-
-const DESIGN_THINKING_PROMPT = `You are a Principal Brand & Design Systems Architect. Analyze the user's website request, think through the visual direction, typography, and color system, and output ONLY these two blocks in exact order:
+const DESIGN_THINKING_PROMPT = `Create an implementation brief for the requested website. Plan the views and primary workflow, then decide exactly how they should look and behave for this audience. Output only these two blocks in exact order:
 
 <thinking>
-Write 3 to 4 short, sharp bullet points explaining your design reasoning for this specific prompt (target audience, visual mood, color psychology, typography pairing, and section layout).
+Write three short bullets on the visual direction, page flow, and most important interaction. Describe the chosen design instead of listing generic design principles.
 </thinking>
 <design>
 {
   "brandName": "Short 1-3 word brand or project title tailored to the prompt",
   "aesthetic": "2-4 word visual direction",
-  "thoughtSummary": "2 concise sentences summarizing the layout architecture and design system choices.",
+  "thoughtSummary": "2 concise sentences naming the planned page views and main interaction, plus the design direction.",
+  "artDirection": {
+    "composition": "Name the first screen focal point and the placement of the main content, action, and supporting elements. Describe one subject-specific visual motif.",
+    "visuals": "Specify the imagery or graphic treatment, cropping and palette roles, and the fallback when no suitable image is available.",
+    "views": "Name the views and specify a different useful layout for the main secondary view. Describe the shared grid and visual hierarchy.",
+    "interaction": "Describe the main path, a useful feedback state, and the mobile reflow of the navigation and key controls."
+  },
   "fonts": {
     "display": { "name": "Real Google Font name suited to this brand", "weight": "700" },
     "body": { "name": "Real Google Font name suited for body copy", "weight": "400" },
@@ -104,23 +107,34 @@ Write 3 to 4 short, sharp bullet points explaining your design reasoning for thi
 </design>
 
 Strict rules:
-- Every palette value MUST be a valid 6-digit hex code like #2563eb.
+- Write one compact, concrete sentence per artDirection field. Choose intentional grid, scale, surface, and imagery decisions that follow the brief. Generic adjectives alone are insufficient.
+- Every palette value MUST be a valid 6-digit hex code like #2563eb. Choose an onSurface color readable on the surface and background.
 - Pick real Google Fonts (such as Syne, Space Grotesk, Playfair Display, Fraunces, Bricolage Grotesque, Outfit, Sora, Plus Jakarta Sans, DM Sans, Inter, Manrope, JetBrains Mono, IBM Plex Mono).
 - Output NOTHING outside <thinking>...</thinking> and <design>...</design>.`
 
-function cleanHtml(raw) {
-  if (!raw) return ''
-  let cleaned = raw.trim()
-  if (cleaned.startsWith('```html')) {
-    cleaned = cleaned.replace(/^```html\s*/i, '').replace(/\s*```$/, '')
-  } else if (cleaned.startsWith('```')) {
-    cleaned = cleaned.replace(/^```\s*/, '').replace(/\s*```$/, '')
+function validateGeneratedHtml(raw) {
+  const html = String(raw || '').trim().replace(/^```(?:html)?\s*/i, '').replace(/\s*```$/, '').trim()
+  if (!/^(?:<!doctype html\b|<html\b)/i.test(html) || !/<\/html>$/i.test(html) || html.length > 160000) {
+    throw new Error('The model did not return a complete HTML document.')
   }
-  cleaned = cleaned
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[ \t])\/\/[^\r\n]*/gm, '$1')
-  return cleaned.trim()
+
+  const markup = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+  const ids = new Set(Array.from(markup.matchAll(/<[a-z][^>]*?\s+id\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi), match => match[1] ?? match[2] ?? match[3]))
+  for (const [, hash] of markup.matchAll(/<a\b[^>]*?\s+href\s*=\s*["']?(#[a-z0-9_-]+)(?=["'\s>])/gi)) {
+    if (!ids.has(hash.slice(1))) throw new Error('The generated website contains a link to a missing page or section.')
+  }
+
+  for (const [, attributes, code] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+    const type = attributes.match(/\s+type\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i)?.[1]
+      ?.replace(/^["']|["']$/g, '').trim().toLowerCase()
+    if (type && !/^(?:text|application)\/(?:java|ecma)script$/.test(type)) continue
+    try {
+      new Script(code)
+    } catch {
+      throw new Error('The generated website contains a JavaScript syntax error.')
+    }
+  }
+  return html
 }
 
 function isValidHex(value) {
@@ -185,9 +199,16 @@ function validateAndNormalizeDesign(rawJson, thinkingText) {
     .map(l => l.replace(/^[-*•\d.)\s]+/, '').trim())
     .filter(Boolean)
 
+  const artDirection = {}
+  for (const field of ['composition', 'visuals', 'views', 'interaction']) {
+    const value = rawJson.artDirection?.[field]
+    if (typeof value === 'string' && value.trim()) artDirection[field] = value.trim().slice(0, 320)
+  }
+
   return {
     brandName,
     aesthetic,
+    artDirection,
     thoughtSummary: typeof rawJson.thoughtSummary === 'string' && rawJson.thoughtSummary.trim()
       ? rawJson.thoughtSummary.trim()
       : thinkingLines.slice(0, 2).join(' '),
@@ -411,12 +432,20 @@ const providers = [
 
 function buildMessages(history, prompt, design) {
   const designDirective = design
-    ? `\n\nAPPLY THIS EXACT DESIGN SYSTEM:\n- Brand: ${design.brandName} (${design.aesthetic})\n- Display Font: "${design.fonts.display.name}"\n- Body Font: "${design.fonts.body.name}"\n- Code Font: "${design.fonts.code.name}"\n- Primary Color: ${design.palette.primary}\n- Secondary Color: ${design.palette.secondary}\n- Tertiary Color: ${design.palette.tertiary}\n- Background: ${design.palette.background}\n- Surface: ${design.palette.surface}\nLoad these Google Fonts in <head> and use these exact tokens consistently.`
+    ? [
+        'DESIGN BRIEF',
+        `Brand: ${design.brandName} (${design.aesthetic})`,
+        `Typography: ${design.fonts.display.name} ${design.fonts.display.weight} for display, ${design.fonts.body.name} ${design.fonts.body.weight} for body`,
+        `Color tokens: primary ${design.palette.primary}, secondary ${design.palette.secondary}, tertiary ${design.palette.tertiary}, canvas ${design.palette.background}, surface ${design.palette.surface}, text ${design.palette.onSurface}, border ${design.palette.outline}`,
+        `Plan: ${design.thoughtSummary}`,
+        ...Object.entries(design.artDirection).map(([role, direction]) => `${role}: ${direction}`),
+        'Implement this direction across the requested views. Use font fallbacks and reuse the color tokens, grid, and controls.'
+      ].join('\n')
     : ''
   return [
     { role: 'system', content: SYSTEM },
     ...(history || []),
-    { role: 'user', content: `${prompt}${designDirective}` }
+    { role: 'user', content: [prompt, designDirective].filter(Boolean).join('\n\n') }
   ]
 }
 
@@ -517,7 +546,7 @@ export async function generate(selectedId, history, prompt) {
     console.log(`Trying: ${provider.label}`)
     try {
       const rawHtml = await provider.fn(messages)
-      const html = cleanHtml(rawHtml)
+      const html = validateGeneratedHtml(rawHtml)
       console.log(`Success: ${provider.label}`)
       return { html, usedProvider: provider.label, design }
     } catch (e) {
@@ -561,7 +590,7 @@ async function* editPage(selectedId, history, prompt, currentHtml, signal) {
   const messages = [
     {
       role: 'system',
-      content: 'Edit the existing single HTML document in place. Apply only the latest request. Use prior requests as project context and use the current HTML as the source of truth. Preserve everything unrelated to this edit, including branding, layout, styles, scripts, and prior edits. When asked to polish the design, improve visual hierarchy, typography, spacing, contrast, and responsive behavior through focused changes to the current design. Return only a JSON object {"edits":[{"find":"exact unique text copied verbatim from the current HTML","replace":"replacement text"}]}. Use the smallest unique exact matches, including whitespace and punctuation. To insert content, replace a short unique anchor with itself plus the new content. For deletion, use an empty replacement. Apply edits sequentially. Never return or replace the entire document. Do not add code comments.'
+      content: 'Edit the existing website in its single HTML document. When adding or changing a view, update related navigation, hash routing, and interactions in the same edit. Keep all CSS and JavaScript inline and preserve other views. Apply only the latest request. Use prior requests as project context and use the current HTML as the source of truth. Preserve everything unrelated to this edit, including branding, layout, styles, scripts, and prior edits. When asked to polish the design, inspect the existing CSS and actual page markup. Improve alignment, type hierarchy, spacing, color contrast, control states, and mobile reflow in the rendered UI. Use shared design tokens across the affected views. Verify every CSS selector matches the markup and that responsive rules and visibility styles preserve all existing workflows and state transitions. Return only a JSON object {"edits":[{"find":"exact unique text copied verbatim from the current HTML","replace":"replacement text"}]}. Use the smallest unique exact matches, including whitespace and punctuation. To insert content, replace a short unique anchor with itself plus the new content. For deletion, use an empty replacement. Apply edits sequentially. Never return or replace the entire document. Do not add code comments.'
     },
     { role: 'user', content: JSON.stringify({ previousRequests: history, currentHtml, request: prompt }) }
   ]
@@ -611,40 +640,40 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
 
   const messages = buildMessages(history, prompt, design)
   const order = providerOrder(preferredProviderId)
-  let started = false
+  let generationError
 
   for (const provider of order) {
     if (!provider.stream) continue
-    let iterator
+    let streamedCode = false
     try {
       yield { type: 'provider_try', stage: 'code', provider: provider.label }
-      iterator = provider.stream(messages, signal)
+      const iterator = provider.stream(messages, signal)
       const first = await iterator.next()
       if (first.done || !first.value) {
         await iterator.return?.()?.catch?.(() => {})
         continue
       }
-      started = true
+      streamedCode = true
       console.log(`Streaming from: ${provider.label}`)
       yield { type: 'meta', provider: provider.label }
+      let rawHtml = first.value
       yield { type: 'delta', text: first.value }
       for await (const chunk of iterator) {
-        if (chunk) yield { type: 'delta', text: chunk }
+        if (!chunk) continue
+        rawHtml += chunk
+        yield { type: 'delta', text: chunk }
       }
+      validateGeneratedHtml(rawHtml)
       yield { type: 'done', provider: provider.label }
       return
     } catch (e) {
-      if (e.name === 'AbortError') throw e
-      if (started) {
-        yield { type: 'error', message: e.message }
-        return
-      }
+      if (e.name === 'AbortError' || signal?.aborted) throw e
+      if (streamedCode) generationError = e.message
       console.log(`Stream failed: ${provider.label} — ${e.message}`)
-      continue
     }
   }
 
-  throw new Error('All providers failed')
+  throw new Error(generationError || 'All providers failed')
 }
 
 export const modelList = providers.map(p => ({ id: p.id, label: p.label }))

@@ -42,6 +42,7 @@ import { GithubPushModal } from './GithubPush';
 import ElectricBorder from './ui/ElectricBorder';
 import DesignSystemBoard from './workspace/DesignSystemBoard';
 import { ExportModal, FullscreenPreviewModal, ShareModal } from './workspace/WorkspaceModals';
+import { buildPreviewHtml } from '../lib/previewHtml';
 import { displayName, getSessionUser, supabase } from '../lib/supabase';
 import { loadWork, loadWorks, saveWorkLocally, syncWork } from '../lib/works';
 import './Workspace.css';
@@ -81,12 +82,9 @@ function resizeBoard(board, corner, dx, dy) {
 }
 
 const cleanLiveHtml = (raw) =>
-  String(raw || '')
+  String(raw || '').trim()
     .replace(/^```(?:html)?\s*/i, '')
     .replace(/\s*```$/, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[ \t])\/\/[^\r\n]*/gm, '$1')
     .trim();
 
 function readStorage(storage, key) {
@@ -484,6 +482,13 @@ function WorkspaceSession({ id, owner, work, initialState }) {
                 provider: event.provider || turn.provider,
               }));
             } else if (event.type === 'meta') {
+              if (!existingHtml && receivedDelta) {
+                if (codeTimer !== null) clearTimeout(codeTimer);
+                codeTimer = null;
+                receivedDelta = false;
+                raw = '';
+                setDisplayedCode('');
+              }
               latestProvider = event.provider;
               setUsedProvider(latestProvider);
               setTryingProvider('');
@@ -535,7 +540,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
           design: latestDesign,
           provider: latestProvider,
           durationSec: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
-          summary: existingHtml ? 'Updated the current page.' : latestDesign?.thoughtSummary || '',
+          summary: existingHtml ? 'Updated the current website.' : latestDesign?.thoughtSummary || '',
         }];
         const nextVersions = [...previousVersions.slice(0, previousVersion + 1), {
           html: finalHtml,
@@ -616,30 +621,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
     }
   }, [displayedCode]);
 
-  const previewHtml = useMemo(() => {
-    if (!fullCode) return '';
-    const clickGuard = `
-<script>
-document.addEventListener('click', function(e) {
-  var a = e.target.closest('a');
-  if (!a) return;
-  var href = a.getAttribute('href');
-  if (!href || href === '#' || href === '/') {
-    e.preventDefault();
-    return;
-  }
-  if (href.startsWith('#')) {
-    e.preventDefault();
-    var el = document.querySelector(href);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
-  } else if (!href.startsWith('http') && !href.startsWith('mailto:')) {
-    e.preventDefault();
-  }
-}, true);
-</script>
-</body>`;
-    return fullCode.includes('</body>') ? fullCode.replace('</body>', clickGuard) : fullCode + clickGuard;
-  }, [fullCode]);
+  const previewHtml = useMemo(() => buildPreviewHtml(fullCode), [fullCode]);
 
   const handleSend = (overridePrompt) => {
     const text = typeof overridePrompt === 'string' ? overridePrompt : composerText;

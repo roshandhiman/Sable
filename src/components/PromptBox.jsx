@@ -44,7 +44,7 @@ export default function PromptBox({ isDarkMode = true }) {
         className="prompt-input"
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
-        placeholder="What landing page shall we design?"
+        placeholder="What website shall we build?"
         rows={4}
       />
 
