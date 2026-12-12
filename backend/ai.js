@@ -63,6 +63,50 @@ DESIGN PHILOSOPHY & RULES:
    - All navigation links in the navbar, header, and buttons MUST use in-page hash anchors (e.g., href="#features", href="#pricing", href="#contact").
    - NEVER use relative routes like href="/" or href="/features" or empty hrefs.`
 
+const DESIGN_THINKING_PROMPT = `You are a Principal Brand & Design Systems Architect. Analyze the user's website request, think through the visual direction, typography, and color system, and output ONLY these two blocks in exact order:
+
+<thinking>
+Write 3 to 4 short, sharp bullet points explaining your design reasoning for this specific prompt (target audience, visual mood, color psychology, typography pairing, and section layout).
+</thinking>
+<design>
+{
+  "brandName": "Short 1-3 word brand or project title tailored to the prompt",
+  "aesthetic": "2-4 word visual direction",
+  "thoughtSummary": "2 concise sentences summarizing the layout architecture and design system choices.",
+  "fonts": {
+    "display": { "name": "Real Google Font name suited to this brand", "weight": "700" },
+    "body": { "name": "Real Google Font name suited for body copy", "weight": "400" },
+    "code": { "name": "Real Google Font monospace name", "weight": "500" }
+  },
+  "palette": {
+    "primary": "#6digithex",
+    "primaryContainer": "#6digithex",
+    "secondary": "#6digithex",
+    "secondaryContainer": "#6digithex",
+    "tertiary": "#6digithex",
+    "tertiaryContainer": "#6digithex",
+    "surface": "#6digithex",
+    "surfaceVariant": "#6digithex",
+    "background": "#6digithex",
+    "onSurface": "#6digithex",
+    "outline": "#6digithex",
+    "success": "#6digithex",
+    "error": "#6digithex",
+    "canvasDark": "#6digithex"
+  },
+  "suggestions": [
+    "Specific follow-up refinement 1 for this exact website",
+    "Specific follow-up refinement 2 for this exact website",
+    "Specific follow-up refinement 3 for this exact website"
+  ]
+}
+</design>
+
+Strict rules:
+- Every palette value MUST be a valid 6-digit hex code like #2563eb.
+- Pick real Google Fonts (such as Syne, Space Grotesk, Playfair Display, Fraunces, Bricolage Grotesque, Outfit, Sora, Plus Jakarta Sans, DM Sans, Inter, Manrope, JetBrains Mono, IBM Plex Mono).
+- Output NOTHING outside <thinking>...</thinking> and <design>...</design>.`
+
 function cleanHtml(raw) {
   if (!raw) return ''
   let cleaned = raw.trim()
@@ -78,14 +122,119 @@ function cleanHtml(raw) {
   return cleaned.trim()
 }
 
-async function openaiCall(url, key, model, messages, options) {
+function isValidHex(value) {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.trim())
+}
+
+function mixHex(hexA, hexB, ratio) {
+  const parse = (h) => [
+    parseInt(h.slice(1, 3), 16),
+    parseInt(h.slice(3, 5), 16),
+    parseInt(h.slice(5, 7), 16)
+  ]
+  const [r1, g1, b1] = parse(hexA)
+  const [r2, g2, b2] = parse(hexB)
+  const r = Math.round(r1 * (1 - ratio) + r2 * ratio).toString(16).padStart(2, '0')
+  const g = Math.round(g1 * (1 - ratio) + g2 * ratio).toString(16).padStart(2, '0')
+  const b = Math.round(b1 * (1 - ratio) + b2 * ratio).toString(16).padStart(2, '0')
+  return `#${r}${g}${b}`
+}
+
+function validateAndNormalizeDesign(rawJson, thinkingText) {
+  if (!rawJson || typeof rawJson !== 'object') return null
+  const p = rawJson.palette || {}
+  const f = rawJson.fonts || {}
+  if (!isValidHex(p.primary) || !isValidHex(p.background) || !isValidHex(p.surface)) {
+    return null
+  }
+  const primary = p.primary.trim()
+  const secondary = isValidHex(p.secondary) ? p.secondary.trim() : mixHex(primary, '#64748b', 0.45)
+  const tertiary = isValidHex(p.tertiary) ? p.tertiary.trim() : mixHex(primary, '#d97706', 0.55)
+  const surface = p.surface.trim()
+  const background = p.background.trim()
+
+  const palette = {
+    primary,
+    primaryContainer: isValidHex(p.primaryContainer) ? p.primaryContainer.trim() : mixHex(primary, '#ffffff', 0.72),
+    secondary,
+    secondaryContainer: isValidHex(p.secondaryContainer) ? p.secondaryContainer.trim() : mixHex(secondary, '#ffffff', 0.74),
+    tertiary,
+    tertiaryContainer: isValidHex(p.tertiaryContainer) ? p.tertiaryContainer.trim() : mixHex(tertiary, '#ffffff', 0.76),
+    surface,
+    surfaceVariant: isValidHex(p.surfaceVariant) ? p.surfaceVariant.trim() : mixHex(surface, '#cbd5e1', 0.35),
+    background,
+    onSurface: isValidHex(p.onSurface) ? p.onSurface.trim() : '#111827',
+    outline: isValidHex(p.outline) ? p.outline.trim() : mixHex(secondary, '#94a3b8', 0.5),
+    success: isValidHex(p.success) ? p.success.trim() : '#16a34a',
+    error: isValidHex(p.error) ? p.error.trim() : '#dc2626',
+    canvasDark: isValidHex(p.canvasDark) ? p.canvasDark.trim() : '#111827'
+  }
+
+  const displayName = typeof f.display?.name === 'string' && f.display.name.trim() ? f.display.name.trim() : ''
+  const bodyName = typeof f.body?.name === 'string' && f.body.name.trim() ? f.body.name.trim() : ''
+  const codeName = typeof f.code?.name === 'string' && f.code.name.trim() ? f.code.name.trim() : 'JetBrains Mono'
+  if (!displayName || !bodyName) return null
+
+  const brandName = typeof rawJson.brandName === 'string' && rawJson.brandName.trim() ? rawJson.brandName.trim() : ''
+  const aesthetic = typeof rawJson.aesthetic === 'string' && rawJson.aesthetic.trim() ? rawJson.aesthetic.trim() : ''
+  if (!brandName || !aesthetic) return null
+
+  const thinkingLines = String(thinkingText || '')
+    .split('\n')
+    .map(l => l.replace(/^[-*•\d.)\s]+/, '').trim())
+    .filter(Boolean)
+
+  return {
+    brandName,
+    aesthetic,
+    thoughtSummary: typeof rawJson.thoughtSummary === 'string' && rawJson.thoughtSummary.trim()
+      ? rawJson.thoughtSummary.trim()
+      : thinkingLines.slice(0, 2).join(' '),
+    thinkingLines,
+    fonts: {
+      display: { name: displayName, weight: String(f.display?.weight || '700') },
+      body: { name: bodyName, weight: String(f.body?.weight || '400') },
+      code: { name: codeName, weight: String(f.code?.weight || '500') }
+    },
+    palette,
+    suggestions: Array.isArray(rawJson.suggestions)
+      ? rawJson.suggestions.filter(s => typeof s === 'string' && s.trim()).slice(0, 3)
+      : []
+  }
+}
+
+function extractTagContent(text, tag) {
+  const re = new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, 'i')
+  const match = String(text || '').match(re)
+  return match ? match[1].trim() : ''
+}
+
+function parseJsonResponse(text) {
+  if (!text) return null
+  let cleaned = text.trim()
+  cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
+  const firstBrace = cleaned.indexOf('{')
+  const lastBrace = cleaned.lastIndexOf('}')
+  if (firstBrace !== -1 && lastBrace !== -1) {
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1)
+  }
+  try {
+    return JSON.parse(cleaned)
+  } catch {
+    return null
+  }
+}
+
+async function openaiCall(url, key, model, messages, signal, maxTokens = 8192) {
+  if (!key) throw new Error('Missing API key')
   const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${key}`,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ model, messages, max_tokens: 8192, ...options })
+    body: JSON.stringify({ model, messages, max_tokens: maxTokens }),
+    signal
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
@@ -119,14 +268,15 @@ async function* sseDeltas(res, extract) {
   }
 }
 
-async function* openaiStream(url, key, model, messages, signal, options) {
+async function* openaiStream(url, key, model, messages, signal, maxTokens = 8192) {
+  if (!key) throw new Error('Missing API key')
   const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${key}`,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ model, messages, max_tokens: 8192, ...options, stream: true }),
+    body: JSON.stringify({ model, messages, max_tokens: maxTokens, stream: true }),
     signal
   })
   if (!res.ok) {
@@ -137,7 +287,8 @@ async function* openaiStream(url, key, model, messages, signal, options) {
   yield* sseDeltas(res, j => j?.choices?.[0]?.delta?.content || j?.choices?.[0]?.text || '')
 }
 
-async function geminiCall(messages) {
+async function geminiCall(messages, signal) {
+  if (!process.env.GEMINI_KEY) throw new Error('Missing GEMINI_KEY')
   const text = messages.map(m => `${m.role}: ${m.content}`).join('\n')
   const models = ['gemini-2.5-flash', 'gemini-3.6-flash']
 
@@ -148,7 +299,8 @@ async function geminiCall(messages) {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text }] }] })
+          body: JSON.stringify({ contents: [{ parts: [{ text }] }] }),
+          signal
         }
       )
       if (!res.ok) {
@@ -160,6 +312,7 @@ async function geminiCall(messages) {
       const output = data?.candidates?.[0]?.content?.parts?.[0]?.text
       if (output) return output
     } catch (e) {
+      if (e.name === 'AbortError') throw e
       console.error(`[gemini] ${model} error:`, e.message)
     }
   }
@@ -168,6 +321,7 @@ async function geminiCall(messages) {
 }
 
 async function* geminiStream(messages, signal) {
+  if (!process.env.GEMINI_KEY) throw new Error('Missing GEMINI_KEY')
   const text = messages.map(m => `${m.role}: ${m.content}`).join('\n')
   const models = ['gemini-2.5-flash', 'gemini-3.6-flash']
   let emitted = false
@@ -201,17 +355,18 @@ async function* geminiStream(messages, signal) {
 
   if (!emitted) throw new Error('Gemini generation failed')
 }
+
 const legacyAliasMap = {
   'nvidia-llama': 'openrouter-llama',
   'mistral-small': 'mistral-codestral',
   'mistral-large': 'mistral-7b'
 }
 
-const openaiProvider = (id, label, url, keyEnv, model, options) => ({
+const openaiProvider = (id, label, url, keyEnv, model) => ({
   id,
   label,
-  fn: (m) => openaiCall(url, process.env[keyEnv], model, m, options),
-  stream: (m, s) => openaiStream(url, process.env[keyEnv], model, m, s, options)
+  fn: (m, s, maxTokens) => openaiCall(url, process.env[keyEnv], model, m, s, maxTokens),
+  stream: (m, s, maxTokens) => openaiStream(url, process.env[keyEnv], model, m, s, maxTokens)
 })
 
 const providers = [
@@ -223,27 +378,21 @@ const providers = [
   {
     id: 'gemini-flash',
     label: 'Gemini Flash (Google)',
-    fn: (m) => geminiCall(m),
+    fn: (m, s) => geminiCall(m, s),
     stream: (m, s) => geminiStream(m, s)
   },
   openaiProvider('openrouter-deepseek', 'DeepSeek V3 (OpenRouter)', 'https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_KEY', 'deepseek/deepseek-chat-v3-0324'),
   openaiProvider('openrouter-llama', 'Llama 3.3 70B (OpenRouter)', 'https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_KEY', 'meta-llama/llama-3.3-70b-instruct')
 ]
 
-if (process.env.ZAI_API_KEY?.trim()) {
-  const url = 'https://api.z.ai/api/paas/v4/chat/completions'
-  const options = { thinking: { type: 'disabled' } }
-  providers.push(
-    openaiProvider('glm-4.5-flash', 'GLM-4.5-Flash (Z.ai)', url, 'ZAI_API_KEY', 'glm-4.5-flash', options),
-    openaiProvider('glm-4.7-flash', 'GLM-4.7-Flash (Z.ai)', url, 'ZAI_API_KEY', 'glm-4.7-flash', options)
-  )
-}
-
-function buildMessages(history, prompt) {
+function buildMessages(history, prompt, design) {
+  const designDirective = design
+    ? `\n\nAPPLY THIS EXACT DESIGN SYSTEM:\n- Brand: ${design.brandName} (${design.aesthetic})\n- Display Font: "${design.fonts.display.name}"\n- Body Font: "${design.fonts.body.name}"\n- Code Font: "${design.fonts.code.name}"\n- Primary Color: ${design.palette.primary}\n- Secondary Color: ${design.palette.secondary}\n- Tertiary Color: ${design.palette.tertiary}\n- Background: ${design.palette.background}\n- Surface: ${design.palette.surface}\nLoad these Google Fonts in <head> and use these exact tokens consistently.`
+    : ''
   return [
     { role: 'system', content: SYSTEM },
     ...(history || []),
-    { role: 'user', content: prompt }
+    { role: 'user', content: `${prompt}${designDirective}` }
   ]
 }
 
@@ -254,9 +403,91 @@ function providerOrder(selectedId) {
   return [...providers.slice(start), ...providers.slice(0, start)]
 }
 
-export async function generate(selectedId, history, prompt) {
-  const messages = buildMessages(history, prompt)
+async function* streamThinkAndDesign(selectedId, history, prompt, signal) {
   const order = providerOrder(selectedId)
+  const historySummary = (history || [])
+    .filter(m => m.role === 'user')
+    .map(m => m.content)
+    .slice(-2)
+    .join(' -> ')
+  const userContent = historySummary
+    ? `Previous request context: ${historySummary}\nCurrent request: ${prompt}`
+    : prompt
+  const messages = [
+    { role: 'system', content: DESIGN_THINKING_PROMPT },
+    { role: 'user', content: userContent }
+  ]
+
+  for (const provider of order) {
+    const timeoutController = new AbortController()
+    const timer = setTimeout(() => timeoutController.abort(), 16000)
+    const onParentAbort = () => timeoutController.abort()
+    signal?.addEventListener('abort', onParentAbort, { once: true })
+
+    try {
+      yield { type: 'provider_try', stage: 'design', provider: provider.label }
+      let raw = ''
+      let emittedThinkingLen = 0
+
+      if (provider.stream) {
+        const iterator = provider.stream(messages, timeoutController.signal, 1400)
+        for await (const chunk of iterator) {
+          raw += chunk
+          const openIdx = raw.search(/<thinking>/i)
+          if (openIdx !== -1) {
+            const afterOpen = raw.slice(openIdx + 10)
+            const closeIdx = afterOpen.search(/<\/thinking>/i)
+            const thinkingSoFar = closeIdx !== -1 ? afterOpen.slice(0, closeIdx) : afterOpen
+            const cleanSoFar = thinkingSoFar.replace(/<[^>]*$/, '')
+            if (cleanSoFar.length > emittedThinkingLen) {
+              const delta = cleanSoFar.slice(emittedThinkingLen)
+              emittedThinkingLen = cleanSoFar.length
+              yield { type: 'thinking_delta', text: delta }
+            }
+          }
+        }
+      } else {
+        raw = await provider.fn(messages, timeoutController.signal, 1400)
+      }
+
+      const thinkingText = extractTagContent(raw, 'thinking')
+      if (thinkingText && emittedThinkingLen === 0) {
+        yield { type: 'thinking_delta', text: thinkingText }
+      }
+
+      const designTagContent = extractTagContent(raw, 'design')
+      const parsedJson = parseJsonResponse(designTagContent || raw)
+      const normalized = validateAndNormalizeDesign(parsedJson, thinkingText)
+
+      if (normalized) {
+        yield { type: 'design', design: normalized, provider: provider.label, providerId: provider.id }
+        return
+      }
+      console.log(`Design parse failed for ${provider.label}, falling back...`)
+    } catch (e) {
+      if (signal?.aborted) throw e
+      console.log(`Design failed: ${provider.label} — ${e.message}`)
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onParentAbort)
+    }
+  }
+
+  throw new Error('All AI providers failed to generate a design system')
+}
+
+export async function generate(selectedId, history, prompt) {
+  let design = null
+  let preferredId = selectedId
+  for await (const ev of streamThinkAndDesign(selectedId, history, prompt)) {
+    if (ev.type === 'design') {
+      design = ev.design
+      preferredId = ev.providerId
+    }
+  }
+
+  const messages = buildMessages(history, prompt, design)
+  const order = providerOrder(preferredId)
 
   for (const provider of order) {
     console.log(`Trying: ${provider.label}`)
@@ -264,7 +495,7 @@ export async function generate(selectedId, history, prompt) {
       const rawHtml = await provider.fn(messages)
       const html = cleanHtml(rawHtml)
       console.log(`Success: ${provider.label}`)
-      return { html, usedProvider: provider.label }
+      return { html, usedProvider: provider.label, design }
     } catch (e) {
       console.log(`Failed: ${provider.label} — ${e.message}`)
       continue
@@ -275,14 +506,28 @@ export async function generate(selectedId, history, prompt) {
 }
 
 export async function* generateStream(selectedId, history, prompt, signal) {
-  const messages = buildMessages(history, prompt)
-  const order = providerOrder(selectedId)
+  let design = null
+  let preferredProviderId = selectedId
+
+  for await (const ev of streamThinkAndDesign(selectedId, history, prompt, signal)) {
+    if (ev.type === 'design') {
+      design = ev.design
+      preferredProviderId = ev.providerId
+      yield { type: 'design', design: ev.design, provider: ev.provider }
+    } else {
+      yield ev
+    }
+  }
+
+  const messages = buildMessages(history, prompt, design)
+  const order = providerOrder(preferredProviderId)
   let started = false
 
   for (const provider of order) {
     if (!provider.stream) continue
     let iterator
     try {
+      yield { type: 'provider_try', stage: 'code', provider: provider.label }
       iterator = provider.stream(messages, signal)
       const first = await iterator.next()
       if (first.done || !first.value) {
