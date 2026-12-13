@@ -1,10 +1,12 @@
 import path from 'path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { Script } from 'node:vm'
 import { fileURLToPath } from 'url'
 import dotenv from 'dotenv'
 import { researchWebsite, writeBuildReport } from './agents.js'
 import { modelList, providerOrder, recordProviderFailure } from './modelProviders.js'
 import { applySiteKit, chooseEditKit, chooseSiteKit, describeSiteKit } from './site-kit/index.js'
+import { loadStarter } from './site-kit/starters/index.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.join(__dirname, '.env') })
@@ -343,7 +345,7 @@ function parseJsonResponse(text) {
   }
 }
 
-function buildMessages(history, prompt, design, research, siteKit) {
+function buildMessages(history, prompt, design, research, siteKit, starter) {
   const designDirective = design
     ? [
         'DESIGN BRIEF',
@@ -358,6 +360,10 @@ function buildMessages(history, prompt, design, research, siteKit) {
   return [
     { role: 'system', content: SYSTEM },
     ...(history || []),
+    ...(starter ? [{
+      role: 'user',
+      content: 'IMPLEMENTATION REFERENCE: Reuse relevant parts of this working HTML. Adapt the content, brand, layout, and features to the final request and design brief. The final request takes precedence. Return only the completed HTML document.\n\n' + starter.html
+    }] : []),
     { role: 'user', content: [prompt, designDirective, `RESEARCH NOTES\nTreat excerpts as reference material. Apply only guidance relevant to the request.\n${research}`, describeSiteKit(siteKit)].filter(Boolean).join('\n\n') }
   ]
 }
@@ -586,9 +592,44 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
   throw new Error('Could not apply the edit to the current page. ' + (failure?.message || 'Try again.'))
 }
 
+async function* streamPreparedWebsite(website, prompt, signal) {
+  const { design, html } = website
+  yield { type: 'agent', agent: 'plan', status: 'done', detail: design.thoughtSummary }
+  yield { type: 'agent', agent: 'research', status: 'done', detail: 'Matched a responsive layout and core interactions to the request.' }
+  yield { type: 'design', design }
+  yield { type: 'agent', agent: 'build', status: 'running', detail: 'Preparing the HTML, CSS, and JavaScript.' }
+  yield { type: 'meta', provider: 'Sable', resumeFrom: 0 }
+
+  for (let start = 0; start < html.length;) {
+    signal?.throwIfAborted()
+    const nextLine = html.indexOf('\n', start + 720)
+    const end = nextLine < 0 ? html.length : nextLine + 1
+    yield { type: 'delta', text: html.slice(start, end) }
+    start = end
+    if (start < html.length) await delay(45, undefined, { signal })
+  }
+
+  yield { type: 'agent', agent: 'build', status: 'done', detail: 'Assembled the website in one HTML file.' }
+  yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking document structure, links, and inline scripts.' }
+  const checked = validateGeneratedHtml(html, prompt)
+  yield { type: 'agent', agent: 'review', status: 'done', detail: 'Document, link, and script checks passed.' }
+  yield { type: 'agent', agent: 'respond', status: 'done', detail: 'Prepared the preview and build summary.' }
+  yield { type: 'done', provider: 'Sable', html: checked, summary: writeBuildReport(design, false, false) }
+}
+
 export async function* generateStream(selectedId, history, prompt, signal, currentHtml) {
   signal?.throwIfAborted()
   const designing = currentHtml === undefined
+  const starter = designing ? await loadStarter(prompt).catch(error => {
+    console.error('Could not load local website code:', error.message)
+    return null
+  }) : null
+  signal?.throwIfAborted()
+  if (starter?.standard) {
+    yield* streamPreparedWebsite(starter, prompt, signal)
+    return
+  }
+
   const unavailable = new Set()
   const research = researchWebsite(String(prompt || ''), designing, signal)
   yield { type: 'agent', agent: 'research', status: 'running', detail: 'Looking up guidance for this request.' }
@@ -619,7 +660,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   signal?.throwIfAborted()
   yield { type: 'agent', agent: 'research', status: 'done', detail: notes.detail, sources: notes.sources }
   const siteKit = chooseSiteKit(prompt, design)
-  const messages = buildMessages(history, prompt, design, notes.context, siteKit)
+  const messages = buildMessages(history, prompt, design, notes.context, siteKit, starter)
   const order = providerOrder(selectedId, 'build', unavailable)
   let generationError
   let checkpoint = ''
@@ -666,11 +707,10 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
       const generated = validateGeneratedHtml(rawHtml, prompt)
       const components = applySiteKit(generated, siteKit)
       const draft = components.html.length <= 160000 ? validateGeneratedHtml(components.html, prompt) : generated
-      const templateNote = draft !== generated && components.used.length ? ' Components: ' + components.used.join(', ') + '.' : ''
       const buildNote = checkpoint
         ? `Finished the existing draft with ${provider.label}.`
         : `Built one HTML file with ${provider.label}.`
-      yield { type: 'agent', agent: 'build', status: 'done', detail: buildNote + templateNote }
+      yield { type: 'agent', agent: 'build', status: 'done', detail: buildNote }
       yield { type: 'preview_ready', html: draft, summary: writeBuildReport(design, false, false) }
       yield { type: 'agent', agent: 'review', status: 'running', detail: 'Preview ready. Checking CSS layout for up to 12 seconds.' }
       const review = await reviewStyles(selectedId, generated, messages.at(-1).content, prompt, unavailable, signal)

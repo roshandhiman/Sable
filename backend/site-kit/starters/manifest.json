@@ -1,0 +1,59 @@
+[
+  {
+    "id": "gym",
+    "title": "Iron District",
+    "category": "Gym",
+    "summary": "Strength club with class filters, a booking demo, and membership pricing.",
+    "aesthetic": "Athletic editorial",
+    "palette": {
+      "primary": "#D8FA43", "primaryContainer": "#EFFFB2",
+      "secondary": "#F4F3E9", "secondaryContainer": "#DDDECF",
+      "tertiary": "#B0B0A3", "tertiaryContainer": "#24271B",
+      "surface": "#191A15", "outline": "#3B3D31", "background": "#11120E",
+      "success": "#D8FA43", "error": "#FF8780", "canvasDark": "#11120E"
+    },
+    "fonts": {
+      "display": { "name": "Impact", "weight": 400 },
+      "body": { "name": "Arial", "weight": 400 },
+      "code": { "name": "Menlo", "weight": 400 }
+    }
+  },
+  {
+    "id": "cafe",
+    "title": "First Pour",
+    "category": "Café",
+    "summary": "Coffee and bakehouse with a filterable menu and a pickup order demo.",
+    "aesthetic": "Warm editorial",
+    "palette": {
+      "primary": "#AC3926", "primaryContainer": "#F1D7C7",
+      "secondary": "#261B14", "secondaryContainer": "#D9CABB",
+      "tertiary": "#6A574B", "tertiaryContainer": "#EEE2D1",
+      "surface": "#FFF9EE", "outline": "#D9CABB", "background": "#F6EFE2",
+      "success": "#477244", "error": "#AC3926", "canvasDark": "#261B14"
+    },
+    "fonts": {
+      "display": { "name": "Georgia", "weight": 400 },
+      "body": { "name": "Arial", "weight": 400 },
+      "code": { "name": "Menlo", "weight": 400 }
+    }
+  },
+  {
+    "id": "clothing",
+    "title": "Fieldwear",
+    "category": "Clothing shop",
+    "summary": "Clothing storefront with search, product sizing, a bag, and demo checkout.",
+    "aesthetic": "Utility apparel",
+    "palette": {
+      "primary": "#182621", "primaryContainer": "#34463D",
+      "secondary": "#DFEC9B", "secondaryContainer": "#DDE5D4",
+      "tertiary": "#526059", "tertiaryContainer": "#DCE4D8",
+      "surface": "#F8F9F4", "outline": "#C5CCC0", "background": "#EEF0E8",
+      "success": "#315C42", "error": "#A82F28", "canvasDark": "#182621"
+    },
+    "fonts": {
+      "display": { "name": "Arial", "weight": 850 },
+      "body": { "name": "Arial", "weight": 400 },
+      "code": { "name": "Menlo", "weight": 700 }
+    }
+  }
+]

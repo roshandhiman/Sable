@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5eedf">
+<meta name="description" content="First Pour café, with espresso, baked goods and pickup ordering.">
+<title>First Pour — Coffee &amp; Bakehouse</title>
+<style>
+:root{--paper:#f6efe2;--cream:#fff9ee;--ink:#261b14;--muted:#6a574b;--line:#d9cabb;--orange:#ac3926;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+body:has(dialog[open]){overflow:hidden}
+img{display:block;width:100%;height:100%;object-fit:cover}
+h1,h2,h3,p{margin-top:0}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--orange);outline-offset:4px}
+.wrap{width:min(1180px,100% - 68px);margin-inline:auto}
+.announcement{text-align:center;background:var(--ink);color:var(--paper);padding:8px 14px;font-size:12px;letter-spacing:.075em}
+header{border-bottom:1px solid var(--line)}
+.nav{display:grid;grid-template-columns:1fr auto 1fr;gap:15px;align-items:center;min-height:76px}
+.nav nav{display:flex;gap:22px;font-size:14px}
+.nav nav a:hover,footer a:hover{color:var(--orange)}
+.wordmark{font:700 28px/1 var(--serif);letter-spacing:-.065em;white-space:nowrap}
+.nav button{justify-self:end}
+.button{border:1px solid var(--orange);background:var(--orange);color:white;display:inline-flex;justify-content:center;align-items:center;gap:11px;font-size:14px;font-weight:650;padding:11px 17px;min-height:45px;transition:background .2s}
+.button:hover{background:#8d2e1e}
+.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.ghost:hover{background:#eee2d1}
+.hero{display:grid;grid-template-columns:.94fr 1.06fr;min-height:545px}
+.hero-copy{align-self:center;padding:clamp(40px,7vw,105px) 30px clamp(40px,7vw,105px) max(34px,calc((100vw - 1180px)/2))}
+.kicker{font-weight:750;color:var(--orange);font-size:11px;letter-spacing:.15em;text-transform:uppercase;margin-bottom:16px}
+h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.075em;line-height:.94}
+h1{font-size:clamp(66px,8.8vw,143px);margin-bottom:21px}
+h1 em{font-weight:400;color:var(--orange)}
+.hero-copy>p:not(.kicker){max-width:34ch;color:var(--muted);margin-bottom:23px}
+.hero-links{display:flex;flex-wrap:wrap;gap:10px}
+.hero figure{margin:0;min-height:100%;position:relative;overflow:hidden;background:#693e2a}
+.hero figure img{position:absolute;inset:0;object-position:50% 55%;animation:arrive .9s ease-out both}
+.hero figure figcaption{position:absolute;bottom:20px;left:20px;background:var(--cream);padding:8px 13px;color:var(--ink);font-size:12px}
+@keyframes arrive{from{opacity:.5;transform:scale(1.035)}to{opacity:1;transform:none}}
+section[id]{scroll-margin-top:24px}
+.menu{padding:clamp(60px,8vw,100px) 0;background:var(--cream);border-block:1px solid var(--line)}
+.menu-intro{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:15px;margin-bottom:22px}
+h2{font-size:clamp(48px,6vw,84px);margin-bottom:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:50px;padding:8px 14px;font-size:14px}
+.tab:hover{border-color:var(--orange)}
+.tab[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:34px}
+.menu-item{border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;padding:18px 0}
+.menu-item h3{font:400 27px/1.1 var(--serif);margin:0 0 6px}
+.menu-item p{font-size:14px;color:var(--muted);margin:0}
+.menu-item button{border:1px solid var(--line);background:transparent;color:var(--ink);padding:7px 10px;align-self:center;white-space:nowrap;font-size:13px}
+.menu-item button:hover{border-color:var(--orange);color:var(--orange)}
+.feedback{min-height:1.5em;color:var(--orange);margin:14px 0 0;font-size:14px}
+.visit{display:grid;grid-template-columns:1fr 1fr;align-items:stretch;padding-block:clamp(50px,8vw,95px)}
+.visit figure{margin:0;min-height:390px;background:#492e20;overflow:hidden}
+.visit figure img{height:100%;min-height:390px;object-position:50% 47%}
+.visit article{padding:clamp(28px,6vw,80px) clamp(0px,5vw,70px);align-self:center}
+.visit p:not(.kicker){color:var(--muted);margin:18px 0}
+.hours{margin:20px 0}
+.hours div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.hours dd{margin:0}
+footer{border-top:1px solid var(--line);padding:30px 0}
+.footer-row{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.footer-row p{margin:0;color:var(--muted);font-size:14px}
+dialog{background:var(--cream);color:var(--ink);border:1px solid var(--line);padding:25px;width:min(470px,100% - 24px);max-height:calc(100% - 24px)}
+dialog::backdrop{background:#24160ebd}
+.dialog-head{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:14px}
+.dialog-head h2{font-size:43px}
+.close{background:transparent;color:var(--ink);border:1px solid var(--line);min-width:38px;min-height:38px;font-size:19px}
+.line{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:30px;height:30px;background:transparent;border:1px solid var(--line);color:var(--ink)}
+.total{display:flex;justify-content:space-between;font-weight:750;margin:16px 0}
+form label{display:grid;gap:5px;margin:10px 0;font-size:14px}
+form input,form select{min-height:42px;padding:7px 10px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:0}
+form p,.empty{color:var(--muted);font-size:14px;margin:12px 0}
+[hidden]{display:none!important}
+@media(max-width:720px){
+ .wrap{width:calc(100% - 30px)}
+ .nav{display:flex;justify-content:space-between;gap:12px;min-height:66px}
+ .nav nav{display:none}
+ .hero,.visit{grid-template-columns:1fr}
+ .hero-copy{padding:38px 15px 30px}
+ .hero figure{min-height:300px}
+ .menu-grid{grid-template-columns:1fr}
+ .visit figure,.visit figure img{min-height:260px;max-height:310px}
+ .visit article{padding:32px 0 0}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="announcement">Open daily · Coffee bar and morning bakes</div>
+<header id="top">
+  <div class="wrap nav">
+    <nav aria-label="Primary"><a href="#menu">Menu</a><a href="#visit">Visit</a></nav>
+    <a class="wordmark" href="#top">First Pour.</a>
+    <button class="button ghost" type="button" id="open-order" aria-haspopup="dialog">Pickup order <span id="count" aria-label="0 items">0</span></button>
+  </div>
+</header>
+<main>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="kicker">Coffee &amp; bakehouse</p>
+      <h1 id="hero-title">Good days<br>start <em>here.</em></h1>
+      <p>Espresso dialed in each morning, seasonal bakes, and a seat by the window when you have time to stay.</p>
+      <div class="hero-links"><a class="button" href="#menu">See the menu ↓</a><a class="button ghost" href="#visit">Plan a visit</a></div>
+    </div>
+    <figure><img src="https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?fit=crop&amp;w=1600&amp;q=75&amp;fm=webp" alt="A warmly lit café with seating beside the windows" fetchpriority="high"><figcaption>Come in for a cup.</figcaption></figure>
+  </section>
+  <section class="menu" id="menu">
+    <div class="wrap">
+      <div class="menu-intro">
+        <div><p class="kicker">From the counter</p><h2>Today’s menu.</h2></div>
+        <div class="tabs" role="group" aria-label="Menu category">
+          <button class="tab" type="button" data-category="Coffee" aria-pressed="true">Coffee</button>
+          <button class="tab" type="button" data-category="Bakery" aria-pressed="false">Bakery</button>
+          <button class="tab" type="button" data-category="All" aria-pressed="false">Everything</button>
+        </div>
+      </div>
+      <div class="menu-grid" id="menu-list"></div>
+      <p class="feedback" id="menu-feedback" role="status"></p>
+    </div>
+  </section>
+  <section class="visit wrap" id="visit">
+    <figure><img src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?fit=crop&amp;w=760&amp;q=75&amp;fm=webp" alt="Freshly made coffee ready to drink" loading="lazy"></figure>
+    <article>
+      <p class="kicker">Visit First Pour</p><h2>Take a seat.</h2>
+      <p>Stay for your first cup or order ahead and collect from the counter. The bakery menu runs until sold out.</p>
+      <dl class="hours"><div><dt>Monday–Friday</dt><dd>7:00 am–5:00 pm</dd></div><div><dt>Saturday–Sunday</dt><dd>8:00 am–4:00 pm</dd></div></dl>
+      <a class="button ghost" href="#menu">Choose your order ↗</a>
+    </article>
+  </section>
+</main>
+<footer><div class="wrap footer-row"><a class="wordmark" href="#top">First Pour.</a><a href="#top">Back to top ↑</a></div></footer>
+<dialog id="order" aria-labelledby="order-title">
+  <div class="dialog-head"><h2 id="order-title">Your pickup.</h2><button class="close" type="button" aria-label="Close pickup order">×</button></div>
+  <div id="order-lines"></div>
+  <div class="total" id="total-row" hidden><span>Subtotal</span><span id="subtotal"></span></div>
+  <form id="pickup-form" hidden>
+    <label>Pickup name <input name="name" autocomplete="given-name" maxlength="60" required></label>
+    <label>Pickup time <select name="pickup"><option>In 15 minutes</option><option>In 30 minutes</option><option>In 45 minutes</option></select></label>
+    <p>This is a demo order. No payment is collected.</p>
+    <button class="button" type="submit">Confirm demo pickup</button>
+  </form>
+  <p id="receipt" role="status" hidden></p>
+</dialog>
+<script>
+const menu = [
+  { id:'espresso', category:'Coffee', name:'Double Espresso', description:'Our rotating house blend, served as a double.', price:325 },
+  { id:'flat-white', category:'Coffee', name:'Flat White', description:'Double espresso with silky steamed milk.', price:475 },
+  { id:'cold-brew', category:'Coffee', name:'Cold Brew', description:'Slow-steeped, chocolatey and lightly sweet.', price:500 },
+  { id:'maple-latte', category:'Coffee', name:'Maple Oat Latte', description:'Espresso, oat milk and a little maple.', price:575 },
+  { id:'croissant', category:'Bakery', name:'Butter Croissant', description:'Flaky layers and cultured butter.', price:400 },
+  { id:'bun', category:'Bakery', name:'Cardamom Bun', description:'Twisted dough with cardamom sugar.', price:475 },
+  { id:'toast', category:'Bakery', name:'Roasted Tomato Toast', description:'Sourdough, whipped ricotta and slow-roasted tomatoes.', price:850 },
+  { id:'loaf', category:'Bakery', name:'Lemon Olive Oil Loaf', description:'A soft slice finished with lemon glaze.', price:450 }
+];
+const money = new Intl.NumberFormat('en-US', { style:'currency',currency:'USD' });
+const format = cents => money.format(cents / 100);
+const list = document.querySelector('#menu-list');
+const feedback = document.querySelector('#menu-feedback');
+const order = document.querySelector('#order');
+const lines = document.querySelector('#order-lines');
+const form = document.querySelector('#pickup-form');
+const receipt = document.querySelector('#receipt');
+const count = document.querySelector('#count');
+const totalRow = document.querySelector('#total-row');
+const tabs = [...document.querySelectorAll('.tab')];
+const basket = new Map();
+try {
+  const previous = JSON.parse(localStorage.getItem('first-pour-basket') || '[]');
+  for (const [id, quantity] of previous) {
+    if (menu.some(item => item.id === id) && Number.isInteger(quantity) && quantity > 0 && quantity <= 20) basket.set(id, quantity);
+  }
+} catch {}
+
+function renderMenu(category) {
+  list.innerHTML = menu.filter(item => category === 'All' || item.category === category).map(item =>
+    '<article class="menu-item"><div><h3>' + item.name + '</h3><p>' + item.description + '</p></div><button type="button" data-add="' + item.id + '" aria-label="Add ' + item.name + ' for ' + format(item.price) + '">' + format(item.price) + ' +</button></article>'
+  ).join('');
+}
+function renderOrder() {
+  let itemCount = 0;
+  let total = 0;
+  lines.innerHTML = menu.filter(item => basket.has(item.id)).map(item => {
+    const quantity = basket.get(item.id);
+    itemCount += quantity;
+    total += quantity * item.price;
+    return '<div class="line"><div><strong>' + item.name + '</strong><br>' + format(item.price * quantity) + '</div><div class="stepper"><button type="button" data-id="' + item.id + '" data-step="-1" aria-label="Remove one ' + item.name + '">−</button><span>' + quantity + '</span><button type="button" data-id="' + item.id + '" data-step="1" aria-label="Add one ' + item.name + '">+</button></div></div>';
+  }).join('');
+  count.textContent = itemCount;
+  count.setAttribute('aria-label', itemCount + (itemCount === 1 ? ' item' : ' items'));
+  document.querySelector('#subtotal').textContent = format(total);
+  form.hidden = totalRow.hidden = itemCount === 0;
+  if (!itemCount && receipt.hidden) lines.innerHTML = '<p class="empty">Choose something from the menu to start a pickup order.</p>';
+}
+function storeBasket() {
+  try { localStorage.setItem('first-pour-basket', JSON.stringify([...basket])); } catch {}
+}
+function changeQuantity(id, step) {
+  const quantity = Math.max(0, Math.min(20, (basket.get(id) || 0) + step));
+  if (quantity) basket.set(id, quantity);
+  else basket.delete(id);
+  receipt.hidden = true;
+  storeBasket();
+  renderOrder();
+}
+tabs.forEach(tab => tab.addEventListener('click', () => {
+  tabs.forEach(other => other.setAttribute('aria-pressed', String(other === tab)));
+  renderMenu(tab.dataset.category);
+}));
+list.addEventListener('click', event => {
+  const button = event.target.closest('[data-add]');
+  if (!button) return;
+  const item = menu.find(entry => entry.id === button.dataset.add);
+  if (basket.get(item.id) === 20) {
+    feedback.textContent = 'You can add up to 20 of each item.';
+    return;
+  }
+  changeQuantity(item.id, 1);
+  feedback.textContent = item.name + ' added to pickup.';
+});
+lines.addEventListener('click', event => {
+  const stepper = event.target.closest('[data-step]');
+  if (!stepper) return;
+  const { id, step } = stepper.dataset;
+  changeQuantity(id, Number(step));
+  (lines.querySelector('[data-id="' + id + '"][data-step="' + step + '"]') || lines.querySelector('button') || order.querySelector('.close')).focus();
+});
+document.querySelector('#open-order').addEventListener('click', () => {
+  receipt.hidden = true;
+  renderOrder();
+  order.showModal();
+});
+order.querySelector('.close').addEventListener('click', () => order.close());
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const details = new FormData(form);
+  if (!details.get('name').trim()) {
+    form.elements.name.focus();
+    return;
+  }
+  basket.clear();
+  storeBasket();
+  receipt.textContent = 'Demo pickup confirmed for ' + details.get('name').trim() + '. Ready ' + details.get('pickup').toLowerCase() + '.';
+  receipt.hidden = false;
+  renderOrder();
+  closeButtonFocus();
+  form.reset();
+});
+function closeButtonFocus() { order.querySelector('.close').focus(); }
+renderMenu('Coffee');
+renderOrder();
+</script>
+</body>
+</html>

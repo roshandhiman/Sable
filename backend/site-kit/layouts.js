@@ -38,13 +38,14 @@ export const layouts = {
   border-radius: var(--sable-hero-radius, 1.75rem);
   overflow: clip;
 }
-[data-sable-layout="fitness"]:has(> [data-sable-copy]):has(> [data-sable-art]) {
+:is([data-sable-layout="fitness"], [data-sable-layout="fitness"] > .sable-kit-hero-grid):has(> [data-sable-copy]):has(> [data-sable-art]) {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
   align-items: center;
+  width: 100%;
   gap: clamp(1.25rem, 4vw, 4.5rem);
 }
-[data-sable-layout="fitness"] > :is([data-sable-copy], [data-sable-art]) { min-width: 0; }
+:is([data-sable-layout="fitness"], [data-sable-layout="fitness"] > .sable-kit-hero-grid) > :is([data-sable-copy], [data-sable-art]) { min-width: 0; }
 [data-sable-layout="fitness"] :is(h1, [data-sable-headline]) {
   max-width: 13ch;
   font-size: clamp(2.75rem, 7.4vw, 7.25rem);
@@ -54,7 +55,7 @@ export const layouts = {
   margin-block: 0 .32em;
 }
 [data-sable-layout="fitness"] [data-sable-copy] > p { max-width: 47ch; line-height: 1.65; }
-[data-sable-layout="fitness"] > [data-sable-art] {
+:is([data-sable-layout="fitness"], [data-sable-layout="fitness"] > .sable-kit-hero-grid) > [data-sable-art] {
   display: grid;
   place-items: center;
   aspect-ratio: 1.12;
@@ -63,16 +64,16 @@ export const layouts = {
   color: var(--sable-hero-accent);
   background: radial-gradient(ellipse at 58% 42%, color-mix(in srgb, currentColor 15%, transparent), transparent 72%);
 }
-[data-sable-layout="fitness"] > [data-sable-art] > :is(img, svg) {
+:is([data-sable-layout="fitness"], [data-sable-layout="fitness"] > .sable-kit-hero-grid) > [data-sable-art] > :is(img, svg) {
   display: block;
   width: 100%;
   max-height: 32rem;
   object-fit: contain;
 }
 @media (max-width: 680px) {
-  [data-sable-layout="fitness"]:has(> [data-sable-copy]):has(> [data-sable-art]) { grid-template-columns: 1fr; }
+  :is([data-sable-layout="fitness"], [data-sable-layout="fitness"] > .sable-kit-hero-grid):has(> [data-sable-copy]):has(> [data-sable-art]) { grid-template-columns: 1fr; }
   [data-sable-layout="fitness"] { padding: clamp(1.25rem, 6vw, 2.5rem); }
-  [data-sable-layout="fitness"] > [data-sable-art] { max-width: 21rem; width: 100%; justify-self: center; }
+  :is([data-sable-layout="fitness"], [data-sable-layout="fitness"] > .sable-kit-hero-grid) > [data-sable-art] { max-width: 21rem; width: 100%; justify-self: center; }
 }`
   },
   editorial: {
@@ -81,14 +82,14 @@ export const layouts = {
     markup: '<section data-sable-layout="editorial"><div data-sable-copy>…</div><div data-sable-art>…</div></section>',
     art: editorialVisual,
     css: `
-[data-sable-layout="editorial"]:has(> [data-sable-copy]):has(> [data-sable-art]) {
+:is([data-sable-layout="editorial"], [data-sable-layout="editorial"] > .sable-kit-hero-grid):has(> [data-sable-copy]):has(> [data-sable-art]) {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
   align-items: center;
   gap: clamp(1.5rem, 6vw, 6rem);
   padding-block: clamp(2.75rem, 9vw, 8rem);
 }
-[data-sable-layout="editorial"] > :is([data-sable-copy], [data-sable-art]) { min-width: 0; }
+:is([data-sable-layout="editorial"], [data-sable-layout="editorial"] > .sable-kit-hero-grid) > :is([data-sable-copy], [data-sable-art]) { min-width: 0; }
 [data-sable-layout="editorial"] :is(h1, [data-sable-headline]) {
   font-size: clamp(2.75rem, 6.5vw, 6.75rem);
   line-height: 1;
@@ -97,7 +98,7 @@ export const layouts = {
   text-wrap: balance;
   margin-block: 0 .35em;
 }
-[data-sable-layout="editorial"] > [data-sable-art] {
+:is([data-sable-layout="editorial"], [data-sable-layout="editorial"] > .sable-kit-hero-grid) > [data-sable-art] {
   display: grid;
   place-items: center;
   min-height: 14rem;
@@ -107,7 +108,7 @@ export const layouts = {
   background: color-mix(in srgb, currentColor 5%, transparent);
   overflow: clip;
 }
-[data-sable-layout="editorial"] > [data-sable-art] > :is(img, svg) {
+:is([data-sable-layout="editorial"], [data-sable-layout="editorial"] > .sable-kit-hero-grid) > [data-sable-art] > :is(img, svg) {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -119,7 +120,7 @@ export const layouts = {
   color: var(--sable-accent, currentColor);
 }
 @media (max-width: 680px) {
-  [data-sable-layout="editorial"]:has(> [data-sable-copy]):has(> [data-sable-art]) {
+  :is([data-sable-layout="editorial"], [data-sable-layout="editorial"] > .sable-kit-hero-grid):has(> [data-sable-copy]):has(> [data-sable-art]) {
     grid-template-columns: 1fr;
     padding-block: clamp(1.75rem, 7vw, 4rem);
   }

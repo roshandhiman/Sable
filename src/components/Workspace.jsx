@@ -266,7 +266,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
   }, []);
 
   useEffect(() => {
-    if (!activeDesign?.fonts) return;
+    if (!activeDesign?.fonts || activeDesign.systemFonts) return;
     const families = [
       activeDesign.fonts.display?.name,
       activeDesign.fonts.body?.name,

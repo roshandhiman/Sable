@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Iron District strength training, coaching, and small-group classes.">
+<meta name="theme-color" content="#11120e">
+<title>Iron District — Strength Club</title>
+<style>
+:root{color-scheme:dark;--ink:#11120e;--panel:#191a15;--paper:#f4f3e9;--muted:#b0b0a3;--lime:#d8fa43;--line:#3b3d31;--display:Impact,"Arial Black",sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.55 Arial,sans-serif}
+body:has(dialog[open]){overflow:hidden}
+img{display:block;width:100%;object-fit:cover}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--lime);outline-offset:4px}
+.wrap{width:min(100% - 64px,1360px);margin-inline:auto}
+.skip{position:fixed;top:12px;left:12px;z-index:9;background:var(--lime);color:var(--ink);padding:10px;transform:translateY(-150%)}
+.skip:focus{transform:none}
+header{background:var(--ink);position:sticky;top:0;z-index:4;border-bottom:1px solid var(--line)}
+.nav{display:flex;min-height:72px;align-items:center;gap:36px}
+.brand{display:flex;align-items:center;gap:11px;font:23px/1 var(--display);letter-spacing:.015em}
+.brand svg{width:30px;color:var(--lime)}
+.nav nav{margin-left:auto;display:flex;gap:28px;color:var(--muted);font-size:14px}
+.nav nav a:hover,footer a:hover{color:var(--lime)}
+.mobile{display:none}
+.button{display:inline-flex;justify-content:center;align-items:center;gap:16px;min-height:46px;padding:11px 19px;background:var(--lime);color:var(--ink);font-size:14px;font-weight:800;border:1px solid var(--lime);transition:background .2s,color .2s}
+.button:hover{background:#efffb2}
+.outline{background:transparent;color:var(--paper);border-color:var(--line)}
+.outline:hover{background:var(--lime);color:var(--ink)}
+.hero{isolation:isolate;position:relative;min-height:min(755px,84svh);display:grid;align-items:center;overflow:hidden;background:#24271b}
+.hero img,.hero-shade,.spotlight{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hero img{object-position:64% 50%;filter:grayscale(1) brightness(.72);animation:frame-in 1.3s ease-out both}
+.hero-shade{background:linear-gradient(90deg,#11120ef5 6%,#11120ec5 38%,transparent 86%),linear-gradient(0deg,#11120e 0%,transparent 38%)}
+.spotlight{background:radial-gradient(260px at var(--x,75%) var(--y,45%),#d8fa4328,transparent 100%);mix-blend-mode:screen}
+.hero-copy{position:relative;padding-block:75px}
+.eyebrow{display:flex;align-items:center;gap:10px;margin:0;color:var(--lime);font:700 12px/1.4 Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+.eyebrow::before{content:"";width:18px;height:2px;background:currentColor}
+h1,h2,h3,p{margin-top:0}
+h1{font:clamp(65px,10.1vw,155px)/.83 var(--display);letter-spacing:-.035em;margin:29px 0 25px;text-transform:uppercase}
+h1 span{display:block;animation:title-in .8s cubic-bezier(.2,.7,.25,1) both}
+h1 span+span{color:var(--lime);animation-delay:.12s}
+.hero-copy>p:not(.eyebrow){max-width:34ch;color:#dddecf;font-size:clamp(16px,1.4vw,19px);margin-bottom:28px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.orbit{position:absolute;z-index:-1;right:7%;bottom:13%;width:min(36vw,480px);overflow:visible;color:var(--lime);opacity:.68;animation:orbit-in 1.1s ease-out both}
+.orbit .sweep{animation:orbit-turn 18s linear infinite;transform-origin:50% 50%}
+@keyframes frame-in{from{transform:scale(1.05)}to{transform:scale(1)}}
+@keyframes title-in{from{opacity:0;transform:translateY(27px)}to{opacity:1;transform:none}}
+@keyframes orbit-in{from{opacity:0;transform:scale(.9)}to{opacity:.68;transform:none}}
+@keyframes orbit-turn{to{transform:rotate(360deg)}}
+.strip{border-block:1px solid var(--line);background:var(--panel)}
+.strip .wrap{display:grid;grid-template-columns:repeat(3,1fr)}
+.strip div div{padding:22px 0;border-right:1px solid var(--line)}
+.strip div div:not(:first-child){padding-left:clamp(12px,4vw,55px)}
+.strip div div:last-child{border:0}
+.strip strong,.strip small{display:block}
+.strip strong{font:clamp(20px,4vw,41px)/1 var(--display);color:var(--lime);white-space:nowrap}
+.strip small{color:var(--muted);margin-top:7px;font-size:12px}
+.section{padding-block:clamp(65px,8vw,115px);scroll-margin-top:70px}
+.section + .section{border-top:1px solid var(--line)}
+.heading{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:30px}
+h2{font:clamp(43px,6vw,86px)/.94 var(--display);letter-spacing:-.025em;text-transform:uppercase;margin:13px 0 0}
+.heading>p{margin:0;max-width:34ch;color:var(--muted)}
+.filters{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;margin:0 0 17px}
+.filters label{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+select,input{background:var(--panel);color:var(--paper);border:1px solid var(--line);min-height:42px;padding:8px 12px;border-radius:0}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{padding:8px 13px;background:transparent;color:var(--paper);border:1px solid var(--line);font-size:14px}
+.chip[aria-pressed=true]{background:var(--lime);color:var(--ink);border-color:var(--lime)}
+.rail{border-top:1px solid var(--line)}
+.class-row{display:grid;grid-template-columns:102px 1fr minmax(135px,.32fr) auto;gap:16px;align-items:center;padding:18px 2px;border-bottom:1px solid var(--line)}
+.class-row h3{font-size:20px;margin:0}
+.class-row p,.class-row time{font-size:14px;color:var(--muted);margin:0}
+.empty{padding-block:20px;color:var(--muted)}
+.feature{display:grid;grid-template-columns:1.16fr 1fr;min-height:410px;border:1px solid var(--line)}
+.feature img{height:100%;max-height:560px;filter:grayscale(1)}
+.feature div{padding:clamp(25px,5vw,65px);align-self:center}
+.feature p:not(.eyebrow){color:var(--muted);margin:23px 0}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.plan{background:var(--panel);border:1px solid var(--line);padding:clamp(18px,3vw,36px);display:flex;flex-direction:column}
+.plan:nth-child(2){border-color:var(--lime)}
+.plan h3{font:29px/1 var(--display);text-transform:uppercase;margin-bottom:15px}
+.plan .price{font:48px/1 var(--display);color:var(--lime);margin:0}
+.plan .term{color:var(--muted);font-size:13px;min-height:2.8em;margin:8px 0 0}
+.plan ul{list-style:none;padding:0;line-height:1.9;margin:18px 0 25px}
+.plan li::before{content:"+";color:var(--lime);margin-right:9px}
+.plan .button{align-self:start;margin-top:auto}
+footer{border-top:1px solid var(--line);color:var(--muted);padding:30px 0}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+[data-reveal].pending{opacity:0;transform:translateY(18px)}
+[data-reveal]{transition:opacity .55s,transform .55s}
+dialog{border:1px solid var(--line);background:var(--panel);color:var(--paper);width:min(480px,100% - 28px);padding:28px;max-height:calc(100% - 28px)}
+dialog::backdrop{background:#080905cf;backdrop-filter:blur(5px)}
+dialog h2{font-size:39px;margin:0 0 12px}
+dialog p{color:var(--muted)}
+dialog label{display:grid;gap:5px;margin:12px 0}
+dialog input,dialog select{width:100%}
+.dialog-top{display:flex;justify-content:space-between;align-items:start;gap:12px}
+.close{min-width:38px;min-height:38px;background:transparent;border:1px solid var(--line);color:var(--paper)}
+[hidden]{display:none!important}
+@media(max-width:760px){
+ .wrap{width:calc(100% - 32px)}
+ .nav{gap:10px;min-height:60px}
+ .nav .button{display:none}
+ .mobile{display:block;margin-left:auto;color:var(--paper);background:var(--panel);border:1px solid var(--line);padding:7px 12px}
+ .nav nav{display:none;position:absolute;inset:60px 0 auto;background:var(--ink);padding:17px;flex-direction:column;gap:14px;border-bottom:1px solid var(--line)}
+ .nav nav.open{display:flex}
+ .hero{min-height:600px}
+ .hero img{object-position:64% center}
+ .hero-shade{background:linear-gradient(90deg,#11120ee8,#11120e51),linear-gradient(0deg,#11120e,transparent 43%)}
+ .orbit{right:-9%;bottom:10%;width:58vw;opacity:.45}
+ .heading{display:block}
+ .heading>p{margin-top:14px}
+ .class-row{grid-template-columns:63px minmax(0,1fr) auto;gap:8px}
+ .class-row>p{display:none}
+ .class-row h3{font-size:17px}
+ .class-row .button{padding-inline:10px}
+ .feature,.plans{grid-template-columns:1fr}
+ .feature img{height:260px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}[data-reveal].pending{opacity:1;transform:none}.spotlight{display:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#main" aria-label="Iron District home">
+      <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M4 5h7v22H4zM14 5h7l-5 22H9zM24 5h4v22h-9z"/></svg>
+      Iron District
+    </a>
+    <button class="mobile" type="button" aria-expanded="false" aria-controls="navigation">Menu</button>
+    <nav id="navigation" aria-label="Primary"><a href="#schedule">Schedule</a><a href="#club">The club</a><a href="#membership">Membership</a></nav>
+    <button class="button" type="button" data-book="Intro session">Book an intro <span aria-hidden="true">↗</span></button>
+  </div>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?fit=crop&amp;w=1600&amp;q=75&amp;fm=webp" alt="" fetchpriority="high">
+    <div class="hero-shade"></div><div class="spotlight"></div>
+    <svg class="orbit" viewBox="0 0 420 420" aria-hidden="true" fill="none" stroke="currentColor">
+      <circle cx="210" cy="210" r="180" opacity=".4" stroke-dasharray="2 7"/>
+      <circle cx="210" cy="210" r="151" opacity=".32"/>
+      <path d="M210 16v46m0 296v46M16 210h46m296 0h46" opacity=".7"/>
+      <g class="sweep"><path d="M26 210a184 184 0 0 1 184-184" stroke-width="2"/><circle cx="210" cy="26" r="5" fill="currentColor"/></g>
+    </svg>
+    <div class="wrap hero-copy">
+      <p class="eyebrow">Strength &amp; conditioning club</p>
+      <h1 id="hero-title"><span>Built to</span><span>lift more.</span></h1>
+      <p>Train in a proper strength gym with hands-on coaching, small groups, and a plan you can stick to.</p>
+      <div class="actions"><a class="button" href="#schedule">Explore classes <span aria-hidden="true">↓</span></a><button class="button outline" type="button" data-book="Intro session">Book an intro</button></div>
+    </div>
+  </section>
+  <aside class="strip" aria-label="Club at a glance">
+    <div class="wrap"><div><strong>45 min</strong><small>Coached sessions</small></div><div><strong>12 max</strong><small>People per class</small></div><div><strong>7 days</strong><small>Open every week</small></div></div>
+  </aside>
+  <section class="section wrap" id="schedule">
+    <div class="heading" data-reveal><div><p class="eyebrow">Weekly schedule</p><h2>Find your session.</h2></div><p>Pick a day and see what’s on. Every class includes a warm-up, coaching, and options for different experience levels.</p></div>
+    <div class="filters">
+      <div class="chips" role="group" aria-label="Class type">
+        <button class="chip" type="button" data-type="All" aria-pressed="true">All classes</button>
+        <button class="chip" type="button" data-type="Strength" aria-pressed="false">Strength</button>
+        <button class="chip" type="button" data-type="Conditioning" aria-pressed="false">Conditioning</button>
+        <button class="chip" type="button" data-type="Mobility" aria-pressed="false">Mobility</button>
+      </div>
+      <label>Day <select id="day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></label>
+    </div>
+    <div class="rail" id="classes" aria-live="polite"></div>
+  </section>
+  <section class="section wrap" id="club">
+    <div class="feature" data-reveal>
+      <img src="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?fit=crop&amp;w=760&amp;q=75&amp;fm=webp" alt="Strength floor with racks and free weights" loading="lazy">
+      <div><p class="eyebrow">The training floor</p><h2>Room to go heavy.</h2><p>Squat racks, free weights, sleds and space to move. Come for open gym, work through a block with a coach, or share the floor with your class.</p><a class="button outline" href="#membership">View memberships <span aria-hidden="true">↗</span></a></div>
+    </div>
+  </section>
+  <section class="section wrap" id="membership">
+    <div class="heading" data-reveal><div><p class="eyebrow">Membership</p><h2>Make it a habit.</h2></div>
+      <div class="chips" role="group" aria-label="Billing period"><button class="chip" data-term="month" type="button" aria-pressed="true">Monthly</button><button class="chip" data-term="year" type="button" aria-pressed="false">Annual</button></div>
+    </div>
+    <div class="plans" data-reveal>
+      <article class="plan" data-month="39" data-year="390"><h3>Open floor</h3><p class="price">$39</p><p class="term">Per month</p><ul><li>Open gym access</li><li>Equipment orientation</li><li>Training log</li></ul><button class="button outline" data-book="Open Floor membership" type="button">Request membership</button></article>
+      <article class="plan" data-month="69" data-year="690"><h3>Train together</h3><p class="price">$69</p><p class="term">Per month</p><ul><li>Everything in Open Floor</li><li>8 coached classes per month</li><li>Program check-in</li></ul><button class="button" data-book="Train Together membership" type="button">Request membership</button></article>
+      <article class="plan" data-month="109" data-year="1090"><h3>Unlimited</h3><p class="price">$109</p><p class="term">Per month</p><ul><li>Unlimited coached classes</li><li>Monthly lifting assessment</li><li>Priority booking</li></ul><button class="button outline" data-book="Unlimited membership" type="button">Request membership</button></article>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap"><span>Iron District Strength Club</span><a href="#main">Back to top ↑</a></div></footer>
+<dialog id="booking" aria-labelledby="booking-title">
+  <div class="dialog-top"><h2 id="booking-title">Book your visit.</h2><button class="close" type="button" aria-label="Close booking">×</button></div>
+  <p id="booking-option"></p>
+  <form id="booking-form">
+    <label>Your name <input name="name" required autocomplete="name" maxlength="70"></label>
+    <label>Email <input name="email" required type="email" autocomplete="email" maxlength="120"></label>
+    <p>This is a demo booking.</p>
+    <button class="button" type="submit">Save demo booking</button>
+  </form>
+  <p id="booking-status" role="status" hidden></p>
+</dialog>
+<script>
+const week = {
+  Monday: [['06:30','Barbell foundations','Strength','All levels'],['12:15','Engine room','Conditioning','All levels'],['18:00','Heavy lower','Strength','Intermediate']],
+  Tuesday: [['07:00','Move better','Mobility','All levels'],['18:30','Full-body circuit','Conditioning','All levels']],
+  Wednesday: [['06:30','Upper body lab','Strength','All levels'],['17:30','Engine room','Conditioning','All levels']],
+  Thursday: [['07:00','Barbell foundations','Strength','All levels'],['19:00','Reset & recovery','Mobility','All levels']],
+  Friday: [['06:30','Full-body circuit','Conditioning','All levels'],['17:30','Heavy lower','Strength','Intermediate']],
+  Saturday: [['09:00','Team conditioning','Conditioning','All levels'],['11:00','Barbell foundations','Strength','All levels']],
+  Sunday: [['10:00','Reset & recovery','Mobility','All levels']]
+};
+const day = document.querySelector('#day');
+const classes = document.querySelector('#classes');
+const typeButtons = [...document.querySelectorAll('[data-type]')];
+let activeType = 'All';
+function renderSchedule() {
+  const sessions = week[day.value].filter(session => activeType === 'All' || session[2] === activeType);
+  classes.innerHTML = sessions.map(([time, title, type, level]) =>
+    '<article class="class-row"><time>' + time + '</time><div><h3>' + title.replaceAll('&', '&amp;') + '</h3><p>' + type + '</p></div><p>' + level + '</p><button class="button outline" type="button" data-book="' + day.value + ' · ' + time + ' · ' + title.replaceAll('&', '&amp;') + '">Book <span aria-hidden="true">↗</span></button></article>'
+  ).join('') || '<p class="empty">No matching classes. Pick another day or class type.</p>';
+}
+day.addEventListener('change', renderSchedule);
+typeButtons.forEach(button => button.addEventListener('click', () => {
+  activeType = button.dataset.type;
+  typeButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  renderSchedule();
+}));
+renderSchedule();
+
+const termButtons = [...document.querySelectorAll('[data-term]')];
+termButtons.forEach(button => button.addEventListener('click', () => {
+  const term = button.dataset.term;
+  termButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  document.querySelectorAll('.plan').forEach(plan => {
+    plan.querySelector('.price').textContent = '$' + Number(plan.dataset[term]).toLocaleString('en-US');
+    plan.querySelector('.term').textContent = term === 'year' ? 'Per year · 2 months included' : 'Per month';
+  });
+}));
+
+const booking = document.querySelector('#booking');
+const bookingForm = document.querySelector('#booking-form');
+const bookingOption = document.querySelector('#booking-option');
+const bookingStatus = document.querySelector('#booking-status');
+document.addEventListener('click', event => {
+  const trigger = event.target.closest('[data-book]');
+  if (!trigger) return;
+  bookingOption.textContent = trigger.dataset.book;
+  bookingForm.reset();
+  bookingForm.hidden = false;
+  bookingStatus.hidden = true;
+  booking.showModal();
+});
+booking.querySelector('.close').addEventListener('click', () => booking.close());
+bookingForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const request = { visit: bookingOption.textContent, savedAt: new Date().toISOString() };
+  let saved = false;
+  try {
+    localStorage.setItem('iron-district-booking', JSON.stringify(request));
+    saved = true;
+  } catch {}
+  bookingForm.hidden = true;
+  bookingStatus.textContent = (saved ? 'Demo booking saved for ' : 'Demo booking complete for ') + request.visit + '.';
+  bookingStatus.hidden = false;
+});
+
+const menu = document.querySelector('.mobile');
+const navigation = document.querySelector('#navigation');
+function setMenu(open) {
+  navigation.classList.toggle('open', open);
+  menu.setAttribute('aria-expanded', String(open));
+}
+menu.addEventListener('click', () => setMenu(menu.getAttribute('aria-expanded') !== 'true'));
+navigation.addEventListener('click', event => { if (event.target.closest('a')) setMenu(false); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && navigation.classList.contains('open')) { setMenu(false); menu.focus(); } });
+
+const motion = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+if (motion && 'IntersectionObserver' in window) {
+  const reveal = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    entry.target.classList.remove('pending');
+    reveal.unobserve(entry.target);
+  }), { threshold: .08 });
+  document.querySelectorAll('[data-reveal]').forEach(node => {
+    if (node.getBoundingClientRect().top < innerHeight) return;
+    node.classList.add('pending');
+    reveal.observe(node);
+  });
+}
+if (motion && window.matchMedia('(pointer: fine)').matches) {
+  const hero = document.querySelector('.hero');
+  hero.addEventListener('pointermove', event => {
+    const bounds = hero.getBoundingClientRect();
+    hero.style.setProperty('--x', event.clientX - bounds.left + 'px');
+    hero.style.setProperty('--y', event.clientY - bounds.top + 'px');
+  }, { passive: true });
+}
+</script>
+</body>
+</html>

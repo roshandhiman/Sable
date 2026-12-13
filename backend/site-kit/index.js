@@ -54,6 +54,7 @@ export function chooseSiteKit(prompt, design) {
     effects: [...new Set([...requested, ...defaults[primary]])].filter(key => effectAllowed(prompt, key)),
     allowArt,
     useBuiltInArt: /\bbuilt[- ]in (?:animated )?(?:svg|art|visual)\b/i.test(prompt)
+      || (primary === 'fitness' && !/\b(photos?|images?|pictures?|videos?)\b/i.test(prompt))
   }
 }
 
@@ -116,8 +117,39 @@ function findHero(nodes) {
   return nearestSection
 }
 
+function arrangeHero(html, plan, nodes) {
+  if (!plan.allowArt || !layouts[plan.layouts[0]]?.art) return html
+  const hero = nodes.find(node => attribute(node, 'data-sable-layout') === plan.layouts[0] && containsHeading(node))
+    || findHero(nodes)
+  const location = hero?.sourceCodeLocation
+  const layout = attribute(hero, 'data-sable-layout')
+  if (!location?.endTag || (layout && layout !== plan.layouts[0])) return html
+
+  const children = hero.childNodes.filter(node => node.tagName)
+  if (children.some(node => attribute(node, 'class') === 'sable-kit-hero-grid')) return html
+  const copy = children.find(node => attribute(node, 'data-sable-copy') !== undefined)
+  const art = children.find(node => attribute(node, 'data-sable-art') !== undefined)
+  const start = location.startTag.endOffset
+  const end = location.endTag.startOffset
+  let content = html.slice(start, end)
+  if (!copy || !art) {
+    if (!plan.useBuiltInArt || copy || children.some(node => ['section', 'footer', 'main'].includes(node.tagName))) return html
+    const visual = art || children.find(node => node.tagName === 'svg')
+    if (visual?.sourceCodeLocation) {
+      content = html.slice(start, visual.sourceCodeLocation.startOffset) + html.slice(visual.sourceCodeLocation.endOffset, end)
+    }
+    content = '<div data-sable-copy>' + content + '</div><div data-sable-art></div>'
+  }
+  return html.slice(0, start) + '<div class="sable-kit-hero-grid">' + content + '</div>' + html.slice(end)
+}
+
 export function applySiteKit(html, plan) {
-  const nodes = [...elements(parse(html, { sourceCodeLocationInfo: true }))]
+  let nodes = [...elements(parse(html, { sourceCodeLocationInfo: true }))]
+  const arranged = arrangeHero(html, plan, nodes)
+  if (arranged !== html) {
+    html = arranged
+    nodes = [...elements(parse(html, { sourceCodeLocationInfo: true }))]
+  }
   const head = nodes.find(node => node.tagName === 'head')
   const body = nodes.find(node => node.tagName === 'body')
   if (!body) return { html, used: [] }
@@ -154,7 +186,11 @@ export function applySiteKit(html, plan) {
   const hero = findHero(content)
   const markedLayouts = content.filter(node => {
     const id = attribute(node, 'data-sable-layout')
-    return plan.layouts.includes(id) && (!layouts[id].art || containsHeading(node))
+    if (!plan.layouts.includes(id)) return false
+    if (!layouts[id].art || containsHeading(node)) return true
+    const marker = node.sourceCodeLocation.attrs?.['data-sable-layout']
+    if (marker) queue(marker.startOffset, marker.endOffset, '')
+    return false
   })
   let markedHero = markedLayouts.find(node => layouts[attribute(node, 'data-sable-layout')].art)
   const primary = plan.layouts[0]
@@ -179,15 +215,16 @@ export function applySiteKit(html, plan) {
     const id = attribute(node, 'data-sable-layout') ?? primary
     usedLayouts.add(id)
     if (!plan.allowArt || !layouts[id].art) continue
-    const children = node.childNodes.filter(child => child.sourceCodeLocation?.endTag)
+    const grid = node.childNodes.find(child => attribute(child, 'class') === 'sable-kit-hero-grid') || node
+    const children = grid.childNodes.filter(child => child.sourceCodeLocation?.endTag)
     const copy = children.find(child => attribute(child, 'data-sable-copy') !== undefined)
       || children.find(containsHeading)
     const art = children.find(child => attribute(child, 'data-sable-art') !== undefined)
       || children.find(child => child !== copy && /(?:^|[\s_-])(?:art|visual|graphic|media)(?:[\s_-]|$)/i.test(attribute(child, 'class') || ''))
     if (copy && attribute(copy, 'data-sable-copy') === undefined) addAttribute(copy, 'data-sable-copy', '')
     if (!art) {
-      if (plan.useBuiltInArt && copy && children.length === 1 && node.sourceCodeLocation.endTag) {
-        const offset = node.sourceCodeLocation.endTag.startOffset
+      if (plan.useBuiltInArt && copy && children.length === 1 && grid.sourceCodeLocation.endTag) {
+        const offset = grid.sourceCodeLocation.endTag.startOffset
         const animated = plan.effects.includes('orbit')
         queue(offset, offset, `<div data-sable-art${animated ? ' data-sable-effect="orbit"' : ''}>${layouts[id].art}</div>`)
         if (animated) usedEffects.add('orbit')
