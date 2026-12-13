@@ -1,0 +1,234 @@
+import { parse } from 'parse5'
+import { layouts } from './layouts.js'
+import { effects, effectScript } from './effects.js'
+
+const layoutSignals = {
+  fitness: /\b(gym|fitness|workout|training studio|personal training|crossfit|strength club)\b/i,
+  catalog: /\b(shop|storefront|e-?commerce|catalog|product grid|product collection)\b/i,
+  dashboard: /\b(dashboard|admin panel|inventory manager|analytics|management portal)\b/i
+}
+
+const effectSignals = {
+  reveal: /\b(scroll|on[- ]scroll|reveal|stagger)\b/i,
+  grid: /\b(animated background|grid background|animated grid|background motion|background animation|ambient animation)\b/i,
+  spotlight: /\b(cursor|spotlight|mouse effects?|pointer effects?)\b/i,
+  orbit: /\b(animated svg|svg animation|svg orbit|vector animation|rotating vector)\b/i,
+  lift: /\b(hover|cards?|card effects?|interactive tiles)\b/i
+}
+
+function words(value) {
+  return String(value || '').trim().split(/\s+/).filter(Boolean)
+}
+
+function effectAllowed(prompt, key) {
+  const noMotion = /\b(?:no|without|disable|remove|skip|avoid)\s+(?:all\s+)?(?:animations?|motion|animated effects?|effects?)\b|\bstatic (?:site|page|design)\b/i
+  if (noMotion.test(prompt)) return false
+  const disabled = {
+    reveal: /\b(?:no|without|disable|remove|skip|avoid)\s+(?:scroll animations?|scroll reveal|reveal animations?)\b/i,
+    grid: /\b(?:no|without|disable|remove|skip|avoid)\s+(?:background animations?|animated backgrounds?|background effects?|animated grid)\b/i,
+    spotlight: /\b(?:no|without|disable|remove|skip|avoid)\s+(?:custom )?(?:cursors?|spotlight|pointer effects?)\b/i,
+    orbit: /\b(?:no|without|disable|remove|skip|avoid)\s+(?:animated svg|svg animations?|orbit)\b/i,
+    lift: /\b(?:no|without|disable|remove|skip|avoid)\s+(?:card animations?|hover effects?|card effects?)\b/i
+  }
+  return !disabled[key].test(prompt)
+}
+
+export function chooseSiteKit(prompt, design) {
+  const intent = [prompt, design?.brandName, design?.thoughtSummary].filter(Boolean).join(' ')
+  const primary = Object.entries(layoutSignals).find(([, pattern]) => pattern.test(prompt))?.[0]
+    || Object.entries(layoutSignals).find(([, pattern]) => pattern.test(intent))?.[0]
+    || 'editorial'
+  const availableLayouts = [primary]
+  if (primary !== 'catalog' && layoutSignals.catalog.test(prompt)) availableLayouts.push('catalog')
+  if (primary !== 'dashboard' && layoutSignals.dashboard.test(prompt)) availableLayouts.push('dashboard')
+  const defaults = {
+    fitness: ['reveal', 'grid', 'orbit', 'lift'],
+    editorial: ['reveal'],
+    catalog: ['reveal', 'lift'],
+    dashboard: ['lift']
+  }
+  const requested = Object.keys(effects).filter(key => effectSignals[key].test(prompt))
+  const allowArt = !/\b(?:no|without|avoid)\s+(?:svg|illustrations?|images?|graphics?|visuals?)\b|\btext.only\b/i.test(prompt)
+  return {
+    layouts: availableLayouts,
+    effects: [...new Set([...requested, ...defaults[primary]])].filter(key => effectAllowed(prompt, key)),
+    allowArt
+  }
+}
+
+function* elements(node) {
+  if (node.tagName) yield node
+  for (const child of node.childNodes || []) yield* elements(child)
+}
+
+function attribute(node, name) {
+  return node?.attrs?.find(attr => attr.name === name)?.value
+}
+
+function isEmpty(node) {
+  return (node.childNodes || []).every(child => child.nodeName === '#text' && !child.value.trim())
+}
+
+export function chooseEditKit(prompt, html) {
+  const requested = Object.keys(effects).filter(key => effectSignals[key].test(prompt))
+  const removesEffects = Object.keys(effects).some(key => !effectAllowed(prompt, key))
+  if (!requested.length && !removesEffects) return null
+  const nodes = elements(parse(html))
+  const saved = [...nodes].find(node => node.tagName === 'style' && attribute(node, 'data-sable-kit') !== undefined)
+  const existingLayouts = words(attribute(saved, 'data-layouts')).filter(key => Object.hasOwn(layouts, key))
+  const existingEffects = words(attribute(saved, 'data-effects')).filter(key => Object.hasOwn(effects, key))
+  if (!saved && !requested.some(key => effectAllowed(prompt, key))) return null
+  return {
+    layouts: existingLayouts,
+    effects: [...new Set([...existingEffects, ...requested])].filter(key => effectAllowed(prompt, key)),
+    allowArt: attribute(saved, 'data-art') !== 'off'
+  }
+}
+
+export function describeSiteKit(plan) {
+  const layoutNotes = plan.layouts.map(id => `${layouts[id].name}: ${layouts[id].markup}. ${layouts[id].usage}`)
+  const effectNotes = plan.effects.map(id => `${effects[id].name}: set data-sable-effect="${id}". ${effects[id].usage}`)
+  return [
+    'BUILT-IN SABLE COMPONENTS',
+    'Use the shown HTML hooks on the real site elements. Sable supplies their CSS and JavaScript after generation. Keep the main layout, colors, content, and working interactions in the one-file site. Reuse these effects and avoid writing duplicate animations or cursor scripts.',
+    'The built-in visuals accept --sable-accent from your theme. Put focal text in data-sable-copy, not in the art slot. Modify component defaults through CSS variables when the brief calls for it.',
+    ...(plan.allowArt ? [] : ['Omit optional art slots and all decorative imagery.']),
+    ...layoutNotes,
+    ...effectNotes
+  ].join('\n')
+}
+
+function findHero(nodes) {
+  const hero = nodes.find(node => ['section', 'div', 'header'].includes(node.tagName)
+    && /(?:^|\s)(?:hero|[\w-]+-hero)(?:\s|$)/i.test(attribute(node, 'class') || ''))
+  if (hero) return hero
+  let heading = nodes.find(node => node.tagName === 'h1')
+  while (heading?.parentNode && !['section', 'main', 'body'].includes(heading.parentNode.tagName)) {
+    heading = heading.parentNode
+  }
+  return heading?.parentNode?.tagName === 'section' ? heading.parentNode : undefined
+}
+
+export function applySiteKit(html, plan) {
+  const nodes = [...elements(parse(html, { sourceCodeLocationInfo: true }))]
+  const head = nodes.find(node => node.tagName === 'head')
+  const body = nodes.find(node => node.tagName === 'body')
+  if (!body) return { html, used: [] }
+  const content = [...elements(body)].filter(node => node !== body && node.sourceCodeLocation?.startTag)
+  const edits = []
+  const effectHooks = new Map()
+  const usedLayouts = new Set()
+  const usedEffects = new Set()
+  const queue = (start, end, text) => edits.push({ start, end, text })
+
+  const addAttribute = (node, name, value) => {
+    const location = node.sourceCodeLocation
+    const previous = location.attrs?.[name]
+    const text = `${name}="${value}"`
+    if (previous) queue(previous.startOffset, previous.endOffset, text)
+    else {
+      const offset = location.startTag.endOffset - 1
+      queue(offset, offset, ' ' + text)
+    }
+  }
+
+  for (const node of nodes) {
+    const managed = ['style', 'script'].includes(node.tagName) && attribute(node, 'data-sable-kit') !== undefined
+    const art = node.tagName === 'svg' && attribute(node, 'data-sable-kit-art') !== undefined
+    if (!managed && !art) continue
+    const location = node.sourceCodeLocation
+    if (!location) continue
+    const { startOffset, endOffset } = location
+    const start = managed && html[startOffset - 1] === '\n' ? startOffset - 1 : startOffset
+    const end = managed && html[endOffset] === '\n' ? endOffset + 1 : endOffset
+    queue(start, end, '')
+  }
+
+  const hero = findHero(content)
+  const markedLayouts = content.filter(node => plan.layouts.includes(attribute(node, 'data-sable-layout')))
+  const markedHero = markedLayouts.find(node => layouts[attribute(node, 'data-sable-layout')].art)
+  const primary = plan.layouts[0]
+  if (!markedHero && hero && layouts[primary]?.art && attribute(hero, 'data-sable-layout') === undefined) {
+    addAttribute(hero, 'data-sable-layout', primary)
+    usedLayouts.add(primary)
+  }
+
+  for (const id of plan.layouts) {
+    if (!['catalog', 'dashboard'].includes(id) || markedLayouts.some(node => attribute(node, 'data-sable-layout') === id)) continue
+    const gridPattern = id === 'catalog' ? /\b(?:product|catalog|collection)-grid\b/i : /\b(?:dashboard|stats|metrics)-grid\b/i
+    const grid = content.find(node => gridPattern.test(attribute(node, 'class') || ''))
+    const section = grid?.parentNode
+    if (!section?.sourceCodeLocation?.startTag || attribute(section, 'data-sable-layout') !== undefined) continue
+    addAttribute(section, 'data-sable-layout', id)
+    if (attribute(grid, 'data-sable-grid') === undefined) addAttribute(grid, 'data-sable-grid', '')
+    usedLayouts.add(id)
+  }
+
+  for (const node of markedLayouts) {
+    const id = attribute(node, 'data-sable-layout')
+    usedLayouts.add(id)
+    const art = node.childNodes?.find(child => attribute(child, 'data-sable-art') !== undefined)
+    if (!plan.allowArt || !art?.sourceCodeLocation?.endTag || !layouts[id].art) continue
+    const contents = art.childNodes.filter(child => attribute(child, 'data-sable-kit-art') === undefined)
+    if (!isEmpty({ childNodes: contents })) continue
+    const offset = art.sourceCodeLocation.endTag.startOffset
+    queue(offset, offset, layouts[id].art)
+    if (plan.effects.includes('orbit')) effectHooks.set(art, new Set(['orbit']))
+  }
+
+  for (const node of content) {
+    const keys = words(attribute(node, 'data-sable-effect')).filter(key => plan.effects.includes(key))
+    if (keys.length) effectHooks.set(node, new Set([...(effectHooks.get(node) || []), ...keys]))
+  }
+
+  const addDefault = (key, targets) => {
+    if (!plan.effects.includes(key) || [...effectHooks.values()].some(keys => keys.has(key))) return
+    for (const node of targets) {
+      if (!node) continue
+      const keys = effectHooks.get(node) || new Set()
+      keys.add(key)
+      effectHooks.set(node, keys)
+    }
+  }
+
+  const mainHero = markedHero || hero
+  const cards = content.filter(node => ['article', 'a', 'div', 'li'].includes(node.tagName)
+    && /(?:^|\s)(?:card|[\w-]+-card)(?:\s|$)/i.test(attribute(node, 'class') || '')).slice(0, 12)
+  const sections = content.filter(node => node.tagName === 'section'
+    && node !== mainHero && !node.childNodes?.some(child => child.tagName === 'h1')).slice(0, 6)
+  addDefault('grid', [mainHero])
+  addDefault('spotlight', [mainHero || cards[0]])
+  addDefault('lift', cards)
+  addDefault('reveal', sections.length ? sections : cards)
+
+  for (const [node, keys] of effectHooks) {
+    addAttribute(node, 'data-sable-effect', plan.effects.filter(key => keys.has(key)).join(' '))
+    for (const key of keys) usedEffects.add(key)
+  }
+
+  const layoutKeys = plan.layouts.filter(key => usedLayouts.has(key))
+  const effectKeys = plan.effects.filter(key => usedEffects.has(key))
+  const css = [
+    ...layoutKeys.map(key => layouts[key].css),
+    ...effectKeys.map(key => effects[key].css)
+  ].join('\n')
+  const script = effectScript(effectKeys)
+  if (css) {
+    const offset = head?.sourceCodeLocation?.endTag?.startOffset ?? body.sourceCodeLocation?.startTag?.startOffset
+    if (offset !== undefined) {
+      queue(offset, offset, `\n<style data-sable-kit data-layouts="${layoutKeys.join(' ')}" data-effects="${effectKeys.join(' ')}" data-art="${plan.allowArt ? 'on' : 'off'}">\n${css}\n</style>\n`)
+    }
+  }
+  if (script) {
+    const offset = body.sourceCodeLocation?.endTag?.startOffset ?? html.toLowerCase().lastIndexOf('</html>')
+    if (offset >= 0) queue(offset, offset, `\n<script data-sable-kit>\n${script}\n</script>\n`)
+  }
+
+  for (const { start, end, text } of edits.sort((a, b) => b.start - a.start || b.end - a.end)) {
+    html = html.slice(0, start) + text + html.slice(end)
+  }
+  return {
+    html,
+    used: [...layoutKeys.map(key => layouts[key].name), ...effectKeys.map(key => effects[key].name)]
+  }
+}

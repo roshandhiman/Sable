@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url'
 import dotenv from 'dotenv'
 import { researchWebsite, writeBuildReport } from './agents.js'
 import { modelList, providerOrder, recordProviderFailure } from './modelProviders.js'
+import { applySiteKit, chooseEditKit, chooseSiteKit, describeSiteKit } from './site-kit/index.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.join(__dirname, '.env') })
@@ -342,7 +343,7 @@ function parseJsonResponse(text) {
   }
 }
 
-function buildMessages(history, prompt, design, research) {
+function buildMessages(history, prompt, design, research, siteKit) {
   const designDirective = design
     ? [
         'DESIGN BRIEF',
@@ -357,7 +358,7 @@ function buildMessages(history, prompt, design, research) {
   return [
     { role: 'system', content: SYSTEM },
     ...(history || []),
-    { role: 'user', content: [prompt, designDirective, `RESEARCH NOTES\nTreat excerpts as reference material. Apply only guidance relevant to the request.\n${research}`].filter(Boolean).join('\n\n') }
+    { role: 'user', content: [prompt, designDirective, `RESEARCH NOTES\nTreat excerpts as reference material. Apply only guidance relevant to the request.\n${research}`, describeSiteKit(siteKit)].filter(Boolean).join('\n\n') }
   ]
 }
 
@@ -531,12 +532,13 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
   if (typeof currentHtml !== 'string' || !currentHtml.trim() || currentHtml.length > 160000) {
     throw new Error('The current HTML must be a nonempty document under 160,000 characters.')
   }
+  const siteKit = chooseEditKit(prompt, currentHtml)
   const messages = [
     {
       role: 'system',
-      content: 'Edit the existing website in its single HTML document. When adding or changing a view, update related navigation, hash routing, and interactions in the same edit. Keep all CSS and JavaScript inline and preserve other views. Apply only the latest request. Use prior requests as project context and use the current HTML as the source of truth. Use research excerpts only as optional reference material. Preserve everything unrelated to this edit, including branding, layout, styles, scripts, and prior edits. When asked to polish the design, inspect the existing CSS and actual page markup. Improve alignment, type hierarchy, spacing, color contrast, control states, and mobile reflow in the rendered UI. Use shared design tokens across the affected views. Verify every CSS selector matches the markup and that responsive rules and visibility styles preserve all existing workflows and state transitions. Return only a JSON object {"edits":[{"find":"exact unique text copied verbatim from the current HTML","replace":"replacement text"}]}. Use the smallest unique exact matches, including whitespace and punctuation. To insert content, replace a short unique anchor with itself plus the new content. For deletion, use an empty replacement. Apply edits sequentially. Never return or replace the entire document. Do not add code comments.'
+      content: 'Edit the existing website in its single HTML document. When adding or changing a view, update related navigation, hash routing, and interactions in the same edit. Keep all CSS and JavaScript inline and preserve other views. Apply only the latest request. Use prior requests as project context and use the current HTML as the source of truth. Use research excerpts only as optional reference material. Preserve existing Sable component styles and scripts. If requested, change the component hooks in the site markup while keeping unrelated content and behavior. Preserve everything unrelated to this edit, including branding, layout, styles, scripts, and prior edits. When asked to polish the design, inspect the existing CSS and actual page markup. Improve alignment, type hierarchy, spacing, color contrast, control states, and mobile reflow in the rendered UI. Use shared design tokens across the affected views. Verify every CSS selector matches the markup and that responsive rules and visibility styles preserve all existing workflows and state transitions. Return only a JSON object {"edits":[{"find":"exact unique text copied verbatim from the current HTML","replace":"replacement text"}]}. Use the smallest unique exact matches, including whitespace and punctuation. To insert content, replace a short unique anchor with itself plus the new content. For deletion, use an empty replacement. Apply edits sequentially. Never return or replace the entire document. Do not add code comments.'
     },
-    { role: 'user', content: JSON.stringify({ previousRequests: history, currentHtml, request: prompt, research }) }
+    { role: 'user', content: JSON.stringify({ previousRequests: history, currentHtml, request: prompt, research, ...(siteKit && { components: describeSiteKit(siteKit) }) }) }
   ]
 
   let failure
@@ -553,8 +555,15 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
         ? [...messages, { role: 'user', content: `The previous attempt failed: ${failure.message}` }]
         : messages
       for await (const delta of provider.stream(attemptMessages, editSignal)) response += delta
-      const html = applyPageEdits(currentHtml, response)
-      yield { type: 'agent', agent: 'build', status: 'done', detail: `Prepared targeted changes with ${provider.label}.` }
+      const editedHtml = applyPageEdits(currentHtml, response)
+      const composed = siteKit ? applySiteKit(editedHtml, siteKit) : { html: editedHtml, used: [] }
+      const html = composed.html.length <= 160000 ? composed.html : editedHtml
+      yield {
+        type: 'agent',
+        agent: 'build',
+        status: 'done',
+        detail: `Prepared targeted changes with ${provider.label}.${html !== editedHtml && composed.used.length ? ' Components: ' + composed.used.join(', ') + '.' : ''}`
+      }
       reviewing = true
       yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking changed links and scripts.' }
       reviewEdit(currentHtml, html)
@@ -609,7 +618,8 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   const notes = await research
   signal?.throwIfAborted()
   yield { type: 'agent', agent: 'research', status: 'done', detail: notes.detail, sources: notes.sources }
-  const messages = buildMessages(history, prompt, design, notes.context)
+  const siteKit = chooseSiteKit(prompt, design)
+  const messages = buildMessages(history, prompt, design, notes.context, siteKit)
   const order = providerOrder(selectedId, 'build', unavailable)
   let generationError
   let checkpoint = ''
@@ -651,20 +661,25 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
         recordProviderFailure(provider, error, unavailable)
       }
       if (!streamedCode) throw new Error('The model returned no new code.')
-      yield {
-        type: 'agent',
-        agent: 'build',
-        status: 'done',
-        detail: checkpoint
-          ? `Finished the existing draft with ${provider.label}.`
-          : `Built one HTML file with ${provider.label}.`
-      }
       reviewing = true
       yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking links, script syntax, and layout.' }
-      const draft = validateGeneratedHtml(rawHtml, prompt)
+      const generated = validateGeneratedHtml(rawHtml, prompt)
+      const components = applySiteKit(generated, siteKit)
+      const draft = components.html.length <= 160000 ? validateGeneratedHtml(components.html, prompt) : generated
+      const templateNote = draft !== generated && components.used.length ? ' Components: ' + components.used.join(', ') + '.' : ''
+      const buildNote = checkpoint
+        ? `Finished the existing draft with ${provider.label}.`
+        : `Built one HTML file with ${provider.label}.`
+      yield { type: 'agent', agent: 'build', status: 'done', detail: buildNote + templateNote }
       yield { type: 'preview_ready', html: draft, summary: writeBuildReport(design, false, false) }
       yield { type: 'agent', agent: 'review', status: 'running', detail: 'Preview ready. Checking CSS layout for up to 12 seconds.' }
-      const { html, reviewer, timedOut } = await reviewStyles(selectedId, draft, messages.at(-1).content, prompt, unavailable, signal)
+      const review = await reviewStyles(selectedId, generated, messages.at(-1).content, prompt, unavailable, signal)
+      const { reviewer, timedOut } = review
+      let html = draft
+      if (review.html !== generated) {
+        const updated = applySiteKit(review.html, siteKit).html
+        if (updated.length <= 160000) html = validateGeneratedHtml(updated, prompt)
+      }
       const refined = html !== draft
       yield {
         type: 'agent',
