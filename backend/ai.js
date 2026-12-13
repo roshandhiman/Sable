@@ -1,3 +1,4 @@
+import { withAgentSkills } from './agent-skills/index.js'
 import { selectEditContext } from './pageEditContext.js'
 import path from 'path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -361,7 +362,7 @@ function buildMessages(history, prompt, design, research, siteKit, starter) {
       ].join('\n')
     : ''
   return [
-    { role: 'system', content: SYSTEM },
+    { role: 'system', content: withAgentSkills(SYSTEM, 'build', prompt) },
     ...(history || []),
     ...(starter ? [{
       role: 'user',
@@ -382,7 +383,7 @@ async function* streamThinkAndDesign(selectedId, history, prompt, unavailable, s
     ? `Previous request context: ${historySummary}\nCurrent request: ${prompt}`
     : prompt
   const messages = [
-    { role: 'system', content: DESIGN_THINKING_PROMPT },
+    { role: 'system', content: withAgentSkills(DESIGN_THINKING_PROMPT, 'plan', prompt) },
     { role: 'user', content: userContent }
   ]
 
@@ -495,7 +496,7 @@ async function reviewStyles(selectedId, html, brief, prompt, unavailable, signal
   const messages = [
     {
       role: 'system',
-      content: `Review the generated site's actual CSS and HTML against the design brief. Deliver up to 8 focused CSS edits that materially improve the rendered site. Fix common layout problems first: tiny or uneven catalog cards, collapsed media, elements that fail to fill their intended grid, clipped controls, inconsistent gutters, and poor mobile reflow. Then refine hierarchy, whitespace, contrast and visual rhythm. Check how generated markup maps to CSS selectors. Leave page visibility, routing state, responsive navigation toggles, IDs, HTML, and JavaScript intact. Edit only the contents of existing <style> blocks. Do not add imports or new remote assets. Use exact unique strings copied from the document, with no code comments. Return only {"edits":[{"find":"exact source","replace":"replacement CSS"}]} or {"edits":[]} when no concrete CSS improvement is needed.`
+      content: withAgentSkills(`Review the generated site's actual CSS and HTML against the design brief. Deliver up to 8 focused CSS edits that materially improve the rendered site. Fix common layout problems first: tiny or uneven catalog cards, collapsed media, elements that fail to fill their intended grid, clipped controls, inconsistent gutters, and poor mobile reflow. Then refine hierarchy, whitespace, contrast and visual rhythm. Check how generated markup maps to CSS selectors. Leave page visibility, routing state, responsive navigation toggles, IDs, HTML, and JavaScript intact. Edit only the contents of existing <style> blocks. Do not add imports or new remote assets. Use exact unique strings copied from the document, with no code comments. Return only {"edits":[{"find":"exact source","replace":"replacement CSS"}]} or {"edits":[]} when no concrete CSS improvement is needed.`, 'review', prompt)
     },
     { role: 'user', content: JSON.stringify({ brief, html }) }
   ]
@@ -554,6 +555,7 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
     let reviewing = false
     try {
       let editedHtml
+      const skilledInstruction = withAgentSkills(instruction, 'edit', prompt, { compact: provider.id === localModelId })
       const ceilings = provider.id === localModelId ? [7800, 4200] : [
         provider.id.startsWith('gemini-') ? currentHtml.length : 44000, 23000, 9500
       ]
@@ -562,7 +564,7 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
         const compact = budget < currentHtml.length
         const source = selectEditContext(currentHtml, prompt, budget)
         const messages = [
-          { role: 'system', content: instruction },
+          { role: 'system', content: skilledInstruction },
           { role: 'user', content: [
             compact ? 'The source below contains excerpts. Use exact anchors within an excerpt only. Omission markers are not part of the document.' : '',
             `Latest request:\n${prompt}`,
@@ -709,7 +711,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   const messages = local ? [
     {
       role: 'system',
-      content: 'Build a polished, responsive website that follows the user’s brief. Return one complete HTML document with inline CSS and vanilla JavaScript, from <!DOCTYPE html> through </html>. Use semantic markup, purposeful typography, and consistent spacing. Build requested views and working interactions, including empty states and form feedback where relevant. Use fragment links only for existing targets. Keep the code compact and finish the entire document. Do not add commentary, Markdown fences, external libraries, or code comments.'
+      content: withAgentSkills('Build a polished, responsive website that follows the user’s brief. Return one complete HTML document with inline CSS and vanilla JavaScript, from <!DOCTYPE html> through </html>. Use semantic markup, purposeful typography, and consistent spacing. Build requested views and working interactions, including empty states and form feedback where relevant. Use fragment links only for existing targets. Keep the code compact and finish the entire document. Do not add commentary, Markdown fences, external libraries, or code comments.', 'build', prompt, { compact: true })
     },
     { role: 'user', content: prompt }
   ] : buildMessages(history, prompt, design, notes.context, siteKit, starter)
