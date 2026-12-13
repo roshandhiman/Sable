@@ -632,9 +632,12 @@ function WorkspaceSession({ id, owner, work, initialState }) {
         if (abortRef.current !== controller) return;
         controller.signal.throwIfAborted();
         if (codeTimer) clearTimeout(codeTimer);
-        const finalHtml = existingHtml ? raw : reviewedHtml ?? validatedHtml ?? cleanLiveHtml(raw);
+        const finalHtml = reviewedHtml ?? validatedHtml ?? (existingHtml ? raw : cleanLiveHtml(raw));
         if (!completed || !/^(?:<!doctype html\b|<html\b)/i.test(finalHtml.trimStart()) || !/<\/html>\s*$/i.test(finalHtml)) {
-          throw new Error('Generation ended before a complete page was received.');
+          const interrupted = !existingHtml && /<!doctype html\b|<html\b/i.test(raw);
+          throw new Error(interrupted
+            ? 'The connection ended before code checks finished. Resume to continue or repair this draft.'
+            : 'Generation ended before a complete page was received.');
         }
 
         if (existingHtml && finalHtml === existingHtml) {

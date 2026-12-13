@@ -118,22 +118,29 @@ Strict rules:
 - Pick real Google Fonts (such as Syne, Space Grotesk, Playfair Display, Fraunces, Bricolage Grotesque, Outfit, Sora, Plus Jakarta Sans, DM Sans, Inter, Manrope, JetBrains Mono, IBM Plex Mono).
 - Output NOTHING outside <thinking>...</thinking> and <design>...</design>.`
 
-function validateGeneratedHtml(raw, prompt) {
+function extractGeneratedHtml(raw) {
   const output = String(raw || '').trim()
   const documentStart = output.search(/<!doctype html\b|<html\b/i)
   const documentEnd = output.toLowerCase().lastIndexOf('</html>')
   if (documentStart < 0 || documentEnd <= documentStart || documentEnd - documentStart + 7 > 160000) {
     throw new Error('The model did not return a complete HTML document.')
   }
-  const html = output.slice(documentStart, documentEnd + 7)
+  return output.slice(documentStart, documentEnd + 7)
+}
 
+function validateGeneratedHtml(raw, prompt) {
+  const html = extractGeneratedHtml(raw)
   const placeholderImages = /https?:\/\/(?:www\.)?(?:picsum\.photos|placehold\.co|via\.placeholder\.com|dummyimage\.com)(?=[\s/"'`?]+)/i
   if (placeholderImages.test(html) && !placeholderImages.test(prompt)) {
     throw new Error('Use subject-specific imagery or an intentional CSS visual instead of a placeholder image service.')
   }
 
-  if (missingFragmentLinks(html).length) {
-    throw new Error('The generated website contains a link to a missing page or section.')
+  const [brokenLink] = missingFragmentLinks(html)
+  if (brokenLink) {
+    throw Object.assign(new Error('Internal link ' + brokenLink + ' has no matching section.'), {
+      repairable: true,
+      sourceOffset: html.indexOf(brokenLink)
+    })
   }
   checkInlineScripts(html)
   return html
@@ -218,15 +225,23 @@ function missingFragmentLinks(html) {
 function checkInlineScripts(html, previousHtml = '') {
   const scriptTag = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
   const existing = new Set(Array.from(previousHtml.matchAll(scriptTag), match => match[0]))
-  for (const [tag, attributes, code] of html.matchAll(scriptTag)) {
+  for (const match of html.matchAll(scriptTag)) {
+    const [tag, attributes, code] = match
     if (existing.has(tag)) continue
     const type = attributes.match(/\s+type\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i)?.[1]
       ?.replace(/^["']|["']$/g, '').trim().toLowerCase()
     if (type && !/^(?:text|application)\/(?:java|ecma)script$/.test(type)) continue
     try {
-      new Script(code)
-    } catch {
-      throw new Error('The website contains a JavaScript syntax error.')
+      new Script(code, { filename: 'sable-inline.js' })
+    } catch (error) {
+      const line = Number(/^sable-inline\.js:(\d+)/.exec(error.stack)?.[1] || 1)
+      const offset = match.index + tag.indexOf('>') + 1
+      const preceding = code.split('\n').slice(0, line - 1)
+      const sourceOffset = offset + preceding.reduce((length, text) => length + text.length + 1, 0)
+      throw Object.assign(new Error('JavaScript syntax error on HTML line ' + html.slice(0, sourceOffset).split('\n').length + ': ' + error.message), {
+        repairable: true,
+        sourceOffset
+      })
     }
   }
 }
@@ -489,6 +504,26 @@ function applyPageEdits(html, response) {
   return updated
 }
 
+async function repairDraft(provider, currentHtml, error, prompt, signal) {
+  if (!error.repairable) throw error
+  const html = extractGeneratedHtml(currentHtml)
+
+  const offset = Math.max(0, error.sourceOffset)
+  const snippet = html.length <= 14000 ? html : [
+    html.slice(Math.max(0, offset - 8000), offset + 4000),
+    html.slice(-1800)
+  ].join('\n\n--- END OF DOCUMENT EXCERPT ---\n\n')
+  const messages = [
+    { role: 'system', content: 'Repair the existing HTML draft with the smallest exact replacements. Inspect the reported syntax error and the surrounding code. Restore an interrupted string, object, function, or script using the original brief and identifiers. Preserve unrelated behavior, layout, and styling. Do not rewrite the page or remove working features. Return only JSON with an edits array. Each edit must contain find (verbatim, unique source) and replace. Use only source shown in the excerpts. No code comments.' },
+    { role: 'user', content: 'Original request:\n' + String(prompt).slice(0, 1800) + '\n\nValidation error:\n' + error.message + '\n\nSource:\n' + snippet }
+  ]
+  const timeout = AbortSignal.timeout(36000)
+  const repairSignal = AbortSignal.any([timeout, ...(signal ? [signal] : [])])
+  const response = await provider.fn(messages, repairSignal, 3000)
+  repairSignal.throwIfAborted()
+  return validateGeneratedHtml(applyPageEdits(html, response), prompt)
+}
+
 async function reviewStyles(selectedId, html, brief, prompt, unavailable, signal) {
   const stylesheet = /(<style\b[^>]*>)[\s\S]*?(<\/style\s*>)/gi
   if (!stylesheet.test(html)) return { html }
@@ -653,15 +688,21 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   if (resuming && (!designing || typeof resumeDraft !== 'string' || !resumeDraft.trim() || resumeDraft.length > 160000)) {
     throw new Error('The saved draft could not be resumed.')
   }
+  let repairCandidate
   if (resuming && /<\/html>/i.test(resumeDraft)) {
-    const html = validateGeneratedHtml(resumeDraft, prompt)
-    yield { type: 'agent', agent: 'build', status: 'done', detail: 'Recovered the completed draft.' }
-    yield { type: 'agent', agent: 'review', status: 'done', detail: 'Checked the document, links, and scripts.' }
-    yield { type: 'done', html, summary: writeBuildReport(null, false, false) }
-    return
+    try {
+      const html = validateGeneratedHtml(resumeDraft, prompt)
+      yield { type: 'agent', agent: 'build', status: 'done', detail: 'Recovered the completed draft.' }
+      yield { type: 'agent', agent: 'review', status: 'done', detail: 'Checked the document, links, and scripts.' }
+      yield { type: 'done', html, summary: writeBuildReport(null, false, false) }
+      return
+    } catch (error) {
+      if (!error.repairable) throw error
+      repairCandidate = { html: resumeDraft, error }
+    }
   }
-  const startingPoint = resuming ? unfinishedDocument(resumeDraft) : ''
-  if (resuming && !startingPoint) throw new Error('The saved draft does not contain an HTML document.')
+  const startingPoint = resuming && !repairCandidate ? unfinishedDocument(resumeDraft) : ''
+  if (resuming && !startingPoint && !repairCandidate) throw new Error('The saved draft does not contain an HTML document.')
   const starter = designing && !local && !resuming ? await loadStarter(prompt).catch(error => {
     console.error('Could not load local website code:', error.message)
     return null
@@ -687,7 +728,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
 
   let design = null
   if (resuming) {
-    yield { type: 'agent', agent: 'plan', status: 'done', detail: 'Continuing the saved draft from its last line.' }
+    yield { type: 'agent', agent: 'plan', status: 'done', detail: repairCandidate ? 'Repairing the saved draft in place.' : 'Continuing the saved draft from its last line.' }
   } else if (local) {
     yield { type: 'agent', agent: 'plan', status: 'done', detail: 'Using the request directly as the design brief for Ollama.' }
   } else {
@@ -727,57 +768,78 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
     let idleTimer
     const idle = new AbortController()
     try {
-      const detail = checkpoint
-        ? `Resuming at line ${checkpoint.split('\n').length} with ${provider.label}.`
-        : `Building with ${provider.label}.`
-      yield { type: 'agent', agent: 'build', status: 'running', detail }
-      yield { type: 'provider_try', stage: 'code', provider: provider.label }
-      const attemptMessages = checkpoint
-        ? continuationMessages(messages, checkpoint, generationError, local ? 9000 : provider.id.startsWith('groq-') ? 30000 : 160000)
-        : generationError
-          ? [...messages, { role: 'user', content: `The previous output failed validation. Address this issue in the new output: ${generationError}` }]
-          : messages
-      const resetIdle = () => {
-        clearTimeout(idleTimer)
-        idleTimer = setTimeout(() => idle.abort(new Error('The model stopped sending code.')), local ? 90000 : 45000)
-      }
-      const buildSignal = AbortSignal.any([idle.signal, ...(signal ? [signal] : [])])
-      resetIdle()
-      const stream = (async function* () {
-        for await (const chunk of provider.stream(attemptMessages, buildSignal)) {
-          resetIdle()
-          yield chunk
+      let generated
+      if (!repairCandidate) {
+        const detail = checkpoint
+          ? `Resuming at line ${checkpoint.split('\n').length} with ${provider.label}.`
+          : `Building with ${provider.label}.`
+        yield { type: 'agent', agent: 'build', status: 'running', detail }
+        yield { type: 'provider_try', stage: 'code', provider: provider.label }
+        const attemptMessages = checkpoint
+          ? continuationMessages(messages, checkpoint, generationError, local ? 9000 : provider.id.startsWith('groq-') ? 30000 : 160000)
+          : generationError
+            ? [...messages, { role: 'user', content: `The previous output failed validation. Address this issue in the new output: ${generationError}` }]
+            : messages
+        const resetIdle = () => {
+          clearTimeout(idleTimer)
+          idleTimer = setTimeout(() => idle.abort(new Error('The model stopped sending code.')), local ? 90000 : 45000)
         }
-      })()
-      const chunks = checkpoint ? continuationDeltas(stream, checkpoint) : stream
-      try {
-        for await (const chunk of chunks) {
-          if (!chunk) continue
-          if (!streamedCode) {
-            streamedCode = true
-            console.log(`${checkpoint ? 'Continuing' : 'Streaming'} from: ${provider.label}`)
-            yield { type: 'meta', provider: provider.label, resumeFrom: checkpoint.length }
+        const buildSignal = AbortSignal.any([idle.signal, ...(signal ? [signal] : [])])
+        resetIdle()
+        const stream = (async function* () {
+          for await (const chunk of provider.stream(attemptMessages, buildSignal)) {
+            resetIdle()
+            yield chunk
           }
-          rawHtml += chunk
-          yield { type: 'delta', text: chunk }
+        })()
+        const chunks = checkpoint ? continuationDeltas(stream, checkpoint) : stream
+        try {
+          for await (const chunk of chunks) {
+            if (!chunk) continue
+            if (!streamedCode) {
+              streamedCode = true
+              console.log(`${checkpoint ? 'Continuing' : 'Streaming'} from: ${provider.label}`)
+              yield { type: 'meta', provider: provider.label, resumeFrom: checkpoint.length }
+            }
+            rawHtml += chunk
+            yield { type: 'delta', text: chunk }
+          }
+        } catch (error) {
+          signal?.throwIfAborted()
+          if (!streamedCode || !/<\/html>/i.test(rawHtml)) throw error
+          recordProviderFailure(provider, error, unavailable)
         }
-      } catch (error) {
-        signal?.throwIfAborted()
-        if (!streamedCode || !/<\/html>/i.test(rawHtml)) throw error
-        recordProviderFailure(provider, error, unavailable)
+        clearTimeout(idleTimer)
+        if (!streamedCode) throw new Error('The model returned no new code.')
+        reviewing = true
+        yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking links, script syntax, and layout.' }
+        try {
+          generated = validateGeneratedHtml(rawHtml, prompt)
+        } catch (error) {
+          if (!error.repairable) throw error
+          repairCandidate = { html: rawHtml, error }
+        }
       }
-      clearTimeout(idleTimer)
-      if (!streamedCode) throw new Error('The model returned no new code.')
-      reviewing = true
-      yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking links, script syntax, and layout.' }
-      const generated = validateGeneratedHtml(rawHtml, prompt)
+      const repaired = Boolean(repairCandidate)
+      if (repairCandidate) {
+        reviewing = true
+        yield { type: 'agent', agent: 'build', status: 'running', detail: 'Repairing the saved code with ' + provider.label + '.' }
+        yield { type: 'agent', agent: 'review', status: 'running', detail: repairCandidate.error.message }
+        generated = await repairDraft(provider, repairCandidate.html, repairCandidate.error, prompt, signal)
+        yield { type: 'meta', provider: provider.label }
+      }
       const components = applySiteKit(generated, siteKit)
-      const draft = components.html.length <= 160000 ? validateGeneratedHtml(components.html, prompt) : generated
-      const buildNote = checkpoint
+      let draft = generated
+      if (components.html.length <= 160000 && components.html !== generated) {
+        try { draft = validateGeneratedHtml(components.html, prompt) } catch { draft = generated }
+      }
+      const buildNote = repaired
+        ? 'Repaired the existing draft with ' + provider.label + '.'
+        : checkpoint
         ? `Finished the existing draft with ${provider.label}.`
         : `Built one HTML file with ${provider.label}.`
       yield { type: 'agent', agent: 'build', status: 'done', detail: buildNote }
-      if (local) {
+      if (local || repaired) {
         yield { type: 'agent', agent: 'review', status: 'done', detail: 'Document, link, and script checks passed.' }
         yield { type: 'agent', agent: 'respond', status: 'done', detail: 'Prepared the preview and build summary.' }
         yield { type: 'done', provider: provider.label, html: draft, summary: writeBuildReport(design, false, false) }
@@ -816,7 +878,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
         type: 'agent',
         agent: 'build',
         status: 'retry',
-        detail: checkpoint ? 'Draft retained. Switching models to continue.' : 'Trying the next model.'
+        detail: repairCandidate ? 'Draft retained. Switching models to repair it.' : checkpoint ? 'Draft retained. Switching models to continue.' : 'Trying the next model.'
       }
       console.log('Stream failed: ' + provider.label + ' — ' + e.message)
     } finally {
@@ -824,7 +886,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
     }
   }
 
-  throw new Error(checkpoint ? 'The models stopped before finishing. Resume to continue the saved draft.' : generationError || 'All providers failed')
+  throw new Error(repairCandidate ? 'The draft still has a code error. Resume to retry the repair.' : checkpoint ? 'The models stopped before finishing. Resume to continue the saved draft.' : generationError || 'All providers failed')
 }
 
 export { modelList }
