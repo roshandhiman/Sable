@@ -88,6 +88,25 @@ function readStorage(storage, key) {
   }
 }
 
+function draftKey(owner, id) {
+  return 'sable.workspace.draft.' + (owner || 'guest') + '.' + id;
+}
+
+function removeDraft(owner, id) {
+  try {
+    localStorage.removeItem(draftKey(owner, id));
+  } catch {
+    return;
+  }
+}
+
+function readDraft(owner, id) {
+  const draft = readStorage(localStorage, draftKey(owner, id));
+  return typeof draft.html === 'string' && typeof draft.prompt === 'string' && draft.html.length <= 160000
+    ? draft
+    : null;
+}
+
 function restoreWork(work) {
   if (work.workspace?.versions?.[work.workspace.versionIndex]?.html === work.html) return work.workspace;
   return {
@@ -143,9 +162,11 @@ function OpenWorkspace({ id, legacyKey, initialState }) {
       const owner = user?.id || null;
       if (!active) return;
       if (id) {
-        const work = await loadWork(owner, id, { preferLocal: Boolean(initialState?.newProject) });
+        const hasDraft = Boolean(readDraft(owner, id));
+        const work = await loadWork(owner, id, { preferLocal: Boolean(initialState?.newProject) })
+          .catch((error) => { if (hasDraft) return null; throw error; });
         if (!active) return;
-        if (!work && !initialState?.newProject) throw new Error('This project could not be found.');
+        if (!work && !initialState?.newProject && !hasDraft) throw new Error('This project could not be found.');
         setLoaded({ owner: work ? work.owner : owner, work });
         return;
       }
@@ -187,20 +208,21 @@ function WorkspaceSession({ id, owner, work, initialState }) {
   const initialPrompt = initialState?.prompt;
   const initialModel = initialState?.model || FALLBACK_MODELS[0].id;
   const saved = restored.versions?.[restored.versionIndex];
+  const [pausedDraft, setPausedDraft] = useState(() => saved ? null : readDraft(owner, id));
 
   const [models, setModels] = useState(FALLBACK_MODELS);
-  const [selectedModel, setSelectedModel] = useState(restored.model || initialModel);
+  const [selectedModel, setSelectedModel] = useState(restored.model || pausedDraft?.model || initialModel);
   const [turns, setTurns] = useState(restored.turns || []);
-  const [activeDesign, setActiveDesign] = useState(saved?.design || null);
-  const [displayedCode, setDisplayedCode] = useState(saved?.html || '');
+  const [activeDesign, setActiveDesign] = useState(saved?.design || pausedDraft?.design || null);
+  const [displayedCode, setDisplayedCode] = useState(saved?.html || cleanLiveHtml(pausedDraft?.html));
   const [fullCode, setFullCode] = useState(saved?.html || '');
-  const [codingStarted, setCodingStarted] = useState(Boolean(saved?.html));
+  const [codingStarted, setCodingStarted] = useState(Boolean(saved?.html || pausedDraft?.html));
   const [previewReady, setPreviewReady] = useState(Boolean(saved?.html));
   const [usedProvider, setUsedProvider] = useState(saved?.provider || '');
   const [tryingProvider, setTryingProvider] = useState('');
   const [phase, setPhase] = useState(saved?.html ? 'ready' : 'idle');
   const isGenerating = phase === 'thinking' || phase === 'streaming' || phase === 'reviewing';
-  const [composerText, setComposerText] = useState('');
+  const [composerText, setComposerText] = useState(pausedDraft?.prompt || '');
   const [contextChip, setContextChip] = useState(saved?.design?.brandName || '');
   const [versions, setVersions] = useState(restored.versions || []);
   const [versionIndex, setVersionIndex] = useState(restored.versionIndex ?? -1);
@@ -233,7 +255,8 @@ function WorkspaceSession({ id, owner, work, initialState }) {
   const chatEndRef = useRef(null);
   const composerRef = useRef(null);
   const abortRef = useRef(null);
-  const startedPromptRef = useRef(Boolean(restored.started));
+  const startedPromptRef = useRef(Boolean(restored.started || pausedDraft));
+  const flushDraftRef = useRef(null);
   const spaceDownRef = useRef(false);
   const dragActionRef = useRef(null);
   const boardLayoutRef = useRef(restored.boardLayout || INITIAL_BOARDS);
@@ -368,7 +391,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
       if (!trimmed || abortRef.current) return;
 
       const { html: existingHtml = '', requests = [], turns: previousTurns = [], versions: previousVersions = [], design: previousDesign = null,
-        provider: previousProvider = '', versionIndex: previousVersion = -1 } = previous;
+        provider: previousProvider = '', versionIndex: previousVersion = -1, resume } = previous;
       const controller = new AbortController();
       abortRef.current = controller;
 
@@ -393,9 +416,9 @@ function WorkspaceSession({ id, owner, work, initialState }) {
       setUsedProvider('');
       setTryingProvider('');
       if (!existingHtml) {
-        setDisplayedCode('');
-        setCodingStarted(false);
-        setActiveDesign(null);
+        setDisplayedCode(cleanLiveHtml(resume?.html));
+        setCodingStarted(Boolean(resume?.html));
+        setActiveDesign(resume?.design || null);
         setFullCode('');
         setContextChip('');
       }
@@ -404,7 +427,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
         setTurns((prev) => prev.map((t) => (t.id === turnId ? updater(t) : t)));
       };
 
-      let raw = '';
+      let raw = resume?.html || '';
       let completed = false;
       let reviewedHtml;
       let validatedHtml;
@@ -413,9 +436,28 @@ function WorkspaceSession({ id, owner, work, initialState }) {
       let agentActivity = {};
       let responseSummary = '';
       let codeTimer = null;
-      let latestDesign = null;
-      let latestProvider = '';
+      let latestDesign = resume?.design || null;
+      let latestProvider = resume?.provider || '';
       let thinkingText = '';
+
+      let lastDraftSave = 0;
+      const checkpointDraft = () => {
+        if (existingHtml || validatedHtml || raw.length > 160000 || !/<!doctype html\b|<html\b/i.test(raw)) return null;
+        const draft = { html: raw, prompt: trimmed, model: modelId, design: latestDesign, provider: latestProvider };
+        lastDraftSave = Date.now();
+        try {
+          localStorage.setItem(draftKey(owner, id), JSON.stringify(draft));
+        } catch {
+          return { ...draft, inMemory: true };
+        }
+        return draft;
+      };
+      const clearDraft = () => {
+        removeDraft(owner, id);
+        setPausedDraft(null);
+      };
+      flushDraftRef.current = checkpointDraft;
+      window.addEventListener('pagehide', checkpointDraft);
 
       const flushCode = () => {
         codeTimer = null;
@@ -480,6 +522,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
             model: modelId,
             history: recentRequests(requests),
             currentHtml: existingHtml || undefined,
+            resumeDraft: resume?.html,
             prompt: trimmed,
           }),
           signal: controller.signal,
@@ -489,7 +532,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
-        let receivedDelta = false;
+        let receivedDelta = Boolean(resume?.html);
 
         while (true) {
           const { done, value } = await reader.read();
@@ -535,11 +578,11 @@ function WorkspaceSession({ id, owner, work, initialState }) {
                 provider: event.provider || turn.provider,
               }));
             } else if (event.type === 'meta') {
-              if (!existingHtml && receivedDelta) {
+              if (!existingHtml && typeof event.resumeFrom === 'number' && receivedDelta) {
                 if (codeTimer !== null) clearTimeout(codeTimer);
                 codeTimer = null;
                 const resumeFrom = event.resumeFrom || 0;
-                receivedDelta = resumeFrom > 0;
+                receivedDelta = false;
                 raw = raw.slice(0, resumeFrom);
                 setDisplayedCode(cleanLiveHtml(raw));
               }
@@ -578,7 +621,10 @@ function WorkspaceSession({ id, owner, work, initialState }) {
                 setCodingStarted(true);
               }
               raw += event.text;
-              if (!existingHtml) scheduleCode();
+              if (!existingHtml) {
+                if (Date.now() - lastDraftSave >= 650) checkpointDraft();
+                scheduleCode();
+              }
             }
           }
         }
@@ -602,16 +648,20 @@ function WorkspaceSession({ id, owner, work, initialState }) {
         setPhase('ready');
         const summary = responseSummary || (existingHtml ? 'Updated the current website.' : latestDesign?.thoughtSummary || '');
         saveResult(finalHtml, summary, agentActivity, true);
+        clearDraft();
       } catch (err) {
         if (abortRef.current !== controller) return;
         if (validatedHtml) {
           showPreview(validatedHtml, false);
           setPhase('ready');
           saveResult(validatedHtml, validatedSummary, skippedReviewActivity(), true);
+          clearDraft();
           return;
         }
-        setActiveDesign(previousDesign);
-        setContextChip(previousDesign?.brandName || '');
+        const draft = checkpointDraft();
+        if (draft) setPausedDraft(draft);
+        setActiveDesign(previousDesign || draft?.design || null);
+        setContextChip(previousDesign?.brandName || draft?.design?.brandName || '');
         const retainedCode = existingHtml || cleanLiveHtml(raw);
         setDisplayedCode(retainedCode);
         setCodingStarted(Boolean(retainedCode));
@@ -625,6 +675,8 @@ function WorkspaceSession({ id, owner, work, initialState }) {
           error: controller.signal.aborted ? 'Generation stopped.' : err.message || 'Generation failed',
         }));
       } finally {
+        window.removeEventListener('pagehide', checkpointDraft);
+        if (flushDraftRef.current === checkpointDraft) flushDraftRef.current = null;
         clearTimeout(reviewTimer);
         if (codeTimer) clearTimeout(codeTimer);
         if (abortRef.current === controller) {
@@ -633,7 +685,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
         }
       }
     },
-    [fitBoards, persistWork],
+    [fitBoards, id, owner, persistWork],
   );
 
   useEffect(() => {
@@ -654,6 +706,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
   }, [canvasKey, boardLayout, selectedBoard, pan, zoom]);
 
   useEffect(() => () => {
+    flushDraftRef.current?.();
     const controller = abortRef.current;
     abortRef.current = null;
     controller?.abort();
@@ -681,10 +734,22 @@ function WorkspaceSession({ id, owner, work, initialState }) {
 
   const previewHtml = useMemo(() => buildPreviewHtml(fullCode), [fullCode]);
 
-  const handleSend = (overridePrompt) => {
-    const text = typeof overridePrompt === 'string' ? overridePrompt : composerText;
-    if (!text.trim() || abortRef.current) return;
-    if (typeof overridePrompt !== 'string') setComposerText('');
+  const handleSend = (overridePrompt, startOver = false) => {
+    const input = (typeof overridePrompt === 'string' ? overridePrompt : composerText).trim();
+    if (!input || abortRef.current) return;
+    const restartCommand = /^(?:please\s+)?(?:start over|restart|start again|start from scratch|phir se start kar(?:o)?)[.!]?$/i.test(input);
+    const fresh = startOver || restartCommand;
+    const resume = pausedDraft && !fresh ? pausedDraft : null;
+    const sameRequest = resume && input === resume.prompt;
+    const continueCommand = /^(?:please\s+)?(?:resume|retry|continue|keep going)[.!]?$/i.test(input);
+    const text = fresh && pausedDraft && restartCommand ? pausedDraft.prompt
+      : resume && !sameRequest && !continueCommand ? resume.prompt + '\n\nAdditional instruction: ' + input
+      : resume?.prompt || input;
+    if (fresh && pausedDraft) {
+      removeDraft(owner, id);
+      setPausedDraft(null);
+    }
+    if (typeof overridePrompt !== 'string' || pausedDraft) setComposerText('');
     runGeneration(text, selectedModel, {
       html: fullCode,
       requests: versions[versionIndex]?.requests || [],
@@ -693,6 +758,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
       design: activeDesign,
       provider: usedProvider,
       versionIndex,
+      resume,
     });
   };
 
@@ -1111,6 +1177,18 @@ function WorkspaceSession({ id, owner, work, initialState }) {
                     <span>{item}</span>
                   </button>
                 ))}
+              </div>
+            )}
+
+            {pausedDraft && !isGenerating && (
+              <div className="ws-artifact-pill">
+                <span>{pausedDraft.inMemory ? 'Draft ready to resume in this tab' : 'Draft saved on this device'}</span>
+                <button type="button" className="ws-artifact-pill__btn" onClick={() => handleSend(pausedDraft.prompt)}>
+                  Resume
+                </button>
+                <button type="button" className="ws-artifact-pill__btn" onClick={() => handleSend(pausedDraft.prompt, true)}>
+                  Start over
+                </button>
               </div>
             )}
 

@@ -51,7 +51,7 @@ const handleGenerate = async (req, res) => {
 }
 
 const handleGenerateStream = async (req, res) => {
-  const { model, history, prompt, currentHtml } = req.body
+  const { model, history, prompt, currentHtml, resumeDraft } = req.body
   if (model === localModelId && !allowsLocalModel(req)) {
     return res.status(403).json({ error: 'Ollama is available only on the local development server.' })
   }
@@ -71,7 +71,7 @@ const handleGenerateStream = async (req, res) => {
   }
 
   try {
-    for await (const event of generateStream(model, history || [], prompt, controller.signal, currentHtml)) {
+    for await (const event of generateStream(model, history || [], prompt, controller.signal, currentHtml, resumeDraft)) {
       send(event)
     }
   } catch (err) {

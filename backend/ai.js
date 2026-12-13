@@ -145,7 +145,7 @@ function unfinishedDocument(raw) {
   return draft
 }
 
-function continuationMessages(messages, checkpoint, failure) {
+function continuationMessages(messages, checkpoint, failure, contextLimit) {
   const [system, ...context] = messages
   const directive = 'Continuation mode overrides the original output format. The supplied draft is already written. Return the remaining code only. Begin by copying the given tail exactly once so it can be aligned, then finish the interrupted token, line, or block at the next character. Keep all existing HTML, IDs, styles, and JavaScript ahead of that point. Do not output a new doctype or restart the document. End the combined document with </html>. Return raw code without markdown or commentary.'
   return [
@@ -154,7 +154,9 @@ function continuationMessages(messages, checkpoint, failure) {
     {
       role: 'user',
       content: JSON.stringify({
-        draft: checkpoint,
+        draft: checkpoint.length > contextLimit
+          ? checkpoint.slice(0, 3500) + "\n[Earlier code omitted from context only]\n" + checkpoint.slice(-(contextLimit - 3500))
+          : checkpoint,
         tail: checkpoint.slice(-96),
         failure
       })
@@ -641,11 +643,24 @@ async function* streamPreparedWebsite(website, prompt, signal) {
   yield { type: 'done', provider: 'Sable', html: checked, summary: writeBuildReport(design, false, false) }
 }
 
-export async function* generateStream(selectedId, history, prompt, signal, currentHtml) {
+export async function* generateStream(selectedId, history, prompt, signal, currentHtml, resumeDraft) {
   signal?.throwIfAborted()
   const designing = currentHtml === undefined
   const local = selectedId === localModelId
-  const starter = designing && !local ? await loadStarter(prompt).catch(error => {
+  const resuming = resumeDraft !== undefined
+  if (resuming && (!designing || typeof resumeDraft !== 'string' || !resumeDraft.trim() || resumeDraft.length > 160000)) {
+    throw new Error('The saved draft could not be resumed.')
+  }
+  if (resuming && /<\/html>/i.test(resumeDraft)) {
+    const html = validateGeneratedHtml(resumeDraft, prompt)
+    yield { type: 'agent', agent: 'build', status: 'done', detail: 'Recovered the completed draft.' }
+    yield { type: 'agent', agent: 'review', status: 'done', detail: 'Checked the document, links, and scripts.' }
+    yield { type: 'done', html, summary: writeBuildReport(null, false, false) }
+    return
+  }
+  const startingPoint = resuming ? unfinishedDocument(resumeDraft) : ''
+  if (resuming && !startingPoint) throw new Error('The saved draft does not contain an HTML document.')
+  const starter = designing && !local && !resuming ? await loadStarter(prompt).catch(error => {
     console.error('Could not load local website code:', error.message)
     return null
   }) : null
@@ -669,7 +684,9 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   }
 
   let design = null
-  if (local) {
+  if (resuming) {
+    yield { type: 'agent', agent: 'plan', status: 'done', detail: 'Continuing the saved draft from its last line.' }
+  } else if (local) {
     yield { type: 'agent', agent: 'plan', status: 'done', detail: 'Using the request directly as the design brief for Ollama.' }
   } else {
     yield { type: 'agent', agent: 'plan', status: 'running', detail: 'Planning the views, main workflow, and visual direction.' }
@@ -698,13 +715,15 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   ] : buildMessages(history, prompt, design, notes.context, siteKit, starter)
   const order = providerOrder(selectedId, 'build', unavailable)
   let generationError
-  let checkpoint = ''
+  let checkpoint = startingPoint
 
   for (const provider of order) {
     if (!provider.stream) continue
     let streamedCode = false
     let reviewing = false
     let rawHtml = checkpoint
+    let idleTimer
+    const idle = new AbortController()
     try {
       const detail = checkpoint
         ? `Resuming at line ${checkpoint.split('\n').length} with ${provider.label}.`
@@ -712,13 +731,22 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
       yield { type: 'agent', agent: 'build', status: 'running', detail }
       yield { type: 'provider_try', stage: 'code', provider: provider.label }
       const attemptMessages = checkpoint
-        ? continuationMessages(messages, checkpoint, generationError)
+        ? continuationMessages(messages, checkpoint, generationError, local ? 9000 : provider.id.startsWith('groq-') ? 30000 : 160000)
         : generationError
           ? [...messages, { role: 'user', content: `The previous output failed validation. Address this issue in the new output: ${generationError}` }]
           : messages
-      const timeout = AbortSignal.timeout(local ? 300000 : 110000)
-      const buildSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
-      const stream = provider.stream(attemptMessages, buildSignal)
+      const resetIdle = () => {
+        clearTimeout(idleTimer)
+        idleTimer = setTimeout(() => idle.abort(new Error('The model stopped sending code.')), local ? 90000 : 45000)
+      }
+      const buildSignal = AbortSignal.any([idle.signal, ...(signal ? [signal] : [])])
+      resetIdle()
+      const stream = (async function* () {
+        for await (const chunk of provider.stream(attemptMessages, buildSignal)) {
+          resetIdle()
+          yield chunk
+        }
+      })()
       const chunks = checkpoint ? continuationDeltas(stream, checkpoint) : stream
       try {
         for await (const chunk of chunks) {
@@ -736,6 +764,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
         if (!streamedCode || !/<\/html>/i.test(rawHtml)) throw error
         recordProviderFailure(provider, error, unavailable)
       }
+      clearTimeout(idleTimer)
       if (!streamedCode) throw new Error('The model returned no new code.')
       reviewing = true
       yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking links, script syntax, and layout.' }
@@ -787,11 +816,13 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
         status: 'retry',
         detail: checkpoint ? 'Draft retained. Switching models to continue.' : 'Trying the next model.'
       }
-      console.log(`Stream failed: ${provider.label} — ${e.message}`)
+      console.log('Stream failed: ' + provider.label + ' — ' + e.message)
+    } finally {
+      clearTimeout(idleTimer)
     }
   }
 
-  throw new Error(generationError || 'All providers failed')
+  throw new Error(checkpoint ? 'The models stopped before finishing. Resume to continue the saved draft.' : generationError || 'All providers failed')
 }
 
 export { modelList }
