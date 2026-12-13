@@ -52,7 +52,8 @@ export function chooseSiteKit(prompt, design) {
   return {
     layouts: availableLayouts,
     effects: [...new Set([...requested, ...defaults[primary]])].filter(key => effectAllowed(prompt, key)),
-    allowArt
+    allowArt,
+    useBuiltInArt: /\bbuilt[- ]in (?:animated )?(?:svg|art|visual)\b/i.test(prompt)
   }
 }
 
@@ -93,20 +94,26 @@ export function describeSiteKit(plan) {
     'Use the shown HTML hooks on the real site elements. Sable supplies their CSS and JavaScript after generation. Keep the main layout, colors, content, and working interactions in the one-file site. Reuse these effects and avoid writing duplicate animations or cursor scripts.',
     'The built-in visuals accept --sable-accent from your theme. Put focal text in data-sable-copy, not in the art slot. Modify component defaults through CSS variables when the brief calls for it.',
     ...(plan.allowArt ? [] : ['Omit optional art slots and all decorative imagery.']),
+    ...(plan.useBuiltInArt ? ['Leave the built-in art slot completely empty. Sable inserts the requested visual.'] : []),
+    'For a split hero, copy and art must be two direct children of the same marked section. Put the main heading in the copy child.',
     ...layoutNotes,
     ...effectNotes
   ].join('\n')
 }
 
+function containsHeading(node) {
+  return [...elements(node)].some(child => child.tagName === 'h1')
+}
+
 function findHero(nodes) {
-  const hero = nodes.find(node => ['section', 'div', 'header'].includes(node.tagName)
-    && /(?:^|\s)(?:hero|[\w-]+-hero)(?:\s|$)/i.test(attribute(node, 'class') || ''))
-  if (hero) return hero
-  let heading = nodes.find(node => node.tagName === 'h1')
-  while (heading?.parentNode && !['section', 'main', 'body'].includes(heading.parentNode.tagName)) {
-    heading = heading.parentNode
+  const lead = nodes.find(node => node.tagName === 'h1')
+  let nearestSection
+  for (let node = lead?.parentNode; node && !['main', 'body'].includes(node.tagName); node = node.parentNode) {
+    if (!node.sourceCodeLocation?.startTag) continue
+    if (/(?:^|\s)(?:hero|[\w-]+-hero)(?:\s|$)/i.test(attribute(node, 'class') || '')) return node
+    if (!nearestSection && node.tagName === 'section') nearestSection = node
   }
-  return heading?.parentNode?.tagName === 'section' ? heading.parentNode : undefined
+  return nearestSection
 }
 
 export function applySiteKit(html, plan) {
@@ -145,12 +152,16 @@ export function applySiteKit(html, plan) {
   }
 
   const hero = findHero(content)
-  const markedLayouts = content.filter(node => plan.layouts.includes(attribute(node, 'data-sable-layout')))
-  const markedHero = markedLayouts.find(node => layouts[attribute(node, 'data-sable-layout')].art)
+  const markedLayouts = content.filter(node => {
+    const id = attribute(node, 'data-sable-layout')
+    return plan.layouts.includes(id) && (!layouts[id].art || containsHeading(node))
+  })
+  let markedHero = markedLayouts.find(node => layouts[attribute(node, 'data-sable-layout')].art)
   const primary = plan.layouts[0]
   if (!markedHero && hero && layouts[primary]?.art && attribute(hero, 'data-sable-layout') === undefined) {
     addAttribute(hero, 'data-sable-layout', primary)
-    usedLayouts.add(primary)
+    markedHero = hero
+    markedLayouts.push(hero)
   }
 
   for (const id of plan.layouts) {
@@ -165,14 +176,36 @@ export function applySiteKit(html, plan) {
   }
 
   for (const node of markedLayouts) {
-    const id = attribute(node, 'data-sable-layout')
+    const id = attribute(node, 'data-sable-layout') ?? primary
     usedLayouts.add(id)
-    const art = node.childNodes?.find(child => attribute(child, 'data-sable-art') !== undefined)
-    if (!plan.allowArt || !art?.sourceCodeLocation?.endTag || !layouts[id].art) continue
+    if (!plan.allowArt || !layouts[id].art) continue
+    const children = node.childNodes.filter(child => child.sourceCodeLocation?.endTag)
+    const copy = children.find(child => attribute(child, 'data-sable-copy') !== undefined)
+      || children.find(containsHeading)
+    const art = children.find(child => attribute(child, 'data-sable-art') !== undefined)
+      || children.find(child => child !== copy && /(?:^|[\s_-])(?:art|visual|graphic|media)(?:[\s_-]|$)/i.test(attribute(child, 'class') || ''))
+    if (copy && attribute(copy, 'data-sable-copy') === undefined) addAttribute(copy, 'data-sable-copy', '')
+    if (!art) {
+      if (plan.useBuiltInArt && copy && children.length === 1 && node.sourceCodeLocation.endTag) {
+        const offset = node.sourceCodeLocation.endTag.startOffset
+        const animated = plan.effects.includes('orbit')
+        queue(offset, offset, `<div data-sable-art${animated ? ' data-sable-effect="orbit"' : ''}>${layouts[id].art}</div>`)
+        if (animated) usedEffects.add('orbit')
+      }
+      continue
+    }
+    if (attribute(art, 'data-sable-art') === undefined) addAttribute(art, 'data-sable-art', '')
     const contents = art.childNodes.filter(child => attribute(child, 'data-sable-kit-art') === undefined)
-    if (!isEmpty({ childNodes: contents })) continue
-    const offset = art.sourceCodeLocation.endTag.startOffset
-    queue(offset, offset, layouts[id].art)
+    const existingSvg = contents.find(child => child.tagName === 'svg' && child.sourceCodeLocation)
+    if (plan.useBuiltInArt && existingSvg) {
+      const { startOffset, endOffset } = existingSvg.sourceCodeLocation
+      queue(startOffset, endOffset, layouts[id].art)
+    } else if (isEmpty({ childNodes: contents })) {
+      const offset = art.sourceCodeLocation.endTag.startOffset
+      queue(offset, offset, layouts[id].art)
+    } else {
+      continue
+    }
     if (plan.effects.includes('orbit')) effectHooks.set(art, new Set(['orbit']))
   }
 
@@ -192,8 +225,8 @@ export function applySiteKit(html, plan) {
   }
 
   const mainHero = markedHero || hero
-  const cards = content.filter(node => ['article', 'a', 'div', 'li'].includes(node.tagName)
-    && /(?:^|\s)(?:card|[\w-]+-card)(?:\s|$)/i.test(attribute(node, 'class') || '')).slice(0, 12)
+  const cards = content.filter(node => node.tagName === 'article' || (['a', 'div', 'li'].includes(node.tagName)
+    && /(?:^|\s)(?:card|[\w-]+-card)(?:\s|$)/i.test(attribute(node, 'class') || ''))).slice(0, 12)
   const sections = content.filter(node => node.tagName === 'section'
     && node !== mainHero && !node.childNodes?.some(child => child.tagName === 'h1')).slice(0, 6)
   addDefault('grid', [mainHero])
