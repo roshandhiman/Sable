@@ -134,6 +134,73 @@ function validateGeneratedHtml(raw, prompt) {
   return html
 }
 
+function unfinishedDocument(raw) {
+  const start = raw.search(/<!doctype html\b|<html\b/i)
+  const draft = raw.replace(/\r?\n[ \t]*```[ \t]*\s*$/, '')
+  if (start < 0 || draft.length > 160000 || /<\/html>/i.test(draft.slice(start))) return ''
+  return draft
+}
+
+function continuationMessages(messages, checkpoint, failure) {
+  const [system, ...context] = messages
+  const directive = 'Continuation mode overrides the original output format. The supplied draft is already written. Return the remaining code only. Begin by copying the given tail exactly once so it can be aligned, then finish the interrupted token, line, or block at the next character. Keep all existing HTML, IDs, styles, and JavaScript ahead of that point. Do not output a new doctype or restart the document. End the combined document with </html>. Return raw code without markdown or commentary.'
+  return [
+    { ...system, content: `${system.content}\n\n${directive}` },
+    ...context,
+    {
+      role: 'user',
+      content: JSON.stringify({
+        draft: checkpoint,
+        tail: checkpoint.slice(-96),
+        failure
+      })
+    }
+  ]
+}
+
+function alignContinuation(checkpoint, text) {
+  const suffix = text.replace(/^\s*```(?:html|css|javascript|js)?[ \t]*\r?\n/i, '')
+  const anchor = checkpoint.slice(-96)
+  if (suffix && suffix.length < anchor.length && anchor.startsWith(suffix)) return ''
+  const maxOverlap = Math.min(384, suffix.length, checkpoint.length)
+  for (let count = maxOverlap; count >= 12; count--) {
+    if (checkpoint.endsWith(suffix.slice(0, count))) return suffix.slice(count)
+  }
+
+  const restartedTag = suffix.match(/^\s*<(html|head|body)\b/i)?.[1]
+  if (/^\s*<!doctype html\b/i.test(suffix) ||
+    (restartedTag && new RegExp(`<${restartedTag}\\b`, 'i').test(checkpoint))) {
+    throw new Error('The fallback model tried to restart the document.')
+  }
+  return suffix
+}
+
+async function* continuationDeltas(chunks, checkpoint) {
+  let pending = ''
+  let aligned = false
+  try {
+    for await (const chunk of chunks) {
+      if (aligned) {
+        yield chunk
+        continue
+      }
+      pending += chunk
+      if (pending.length < 512) continue
+      const suffix = alignContinuation(checkpoint, pending)
+      aligned = true
+      pending = ''
+      if (suffix) yield suffix
+    }
+  } catch (error) {
+    if (pending && !aligned) {
+      const suffix = alignContinuation(checkpoint, pending)
+      if (suffix) yield suffix
+    }
+    throw error
+  }
+  if (pending) yield alignContinuation(checkpoint, pending)
+}
+
 function missingFragmentLinks(html) {
   const markup = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
   const ids = new Set(Array.from(markup.matchAll(/<[a-z][^>]*?\s+id\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi), match => match[1] ?? match[2] ?? match[3]))
@@ -377,7 +444,7 @@ export async function generate(selectedId, history, prompt) {
     if (event.type === 'design') design = event.design
     if (event.type === 'meta') {
       usedProvider = event.provider
-      html = ''
+      html = html.slice(0, event.resumeFrom || 0)
     }
     if (event.type === 'delta') html += event.text
     if (event.type === 'done') html = event.html ?? validateGeneratedHtml(html, prompt)
@@ -423,25 +490,41 @@ async function reviewStyles(selectedId, html, brief, prompt, unavailable, signal
     { role: 'user', content: JSON.stringify({ brief, html }) }
   ]
 
-  const candidates = providerOrder(selectedId, 'review', unavailable).slice(0, 2)
-  for (const provider of candidates) {
-    signal?.throwIfAborted()
-    const timeout = AbortSignal.timeout(22000)
-    const reviewSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
-    try {
-      const raw = await provider.fn(messages, reviewSignal, 3000)
-      const review = parseJsonResponse(raw)
-      if (!Array.isArray(review?.edits) || review.edits.length > 8) continue
-      if (!review.edits.length) return { html, reviewer: provider.label }
-      const updated = applyPageEdits(html, raw)
-      if (html.replace(stylesheet, '$1$2') !== updated.replace(stylesheet, '$1$2')) continue
-      return { html: validateGeneratedHtml(updated, prompt), reviewer: provider.label }
-    } catch (error) {
-      signal?.throwIfAborted()
-      recordProviderFailure(provider, error, unavailable)
+  const deadline = AbortSignal.timeout(12000)
+  const reviewSignal = signal ? AbortSignal.any([signal, deadline]) : deadline
+  let onAbort
+  const stopped = new Promise(resolve => {
+    onAbort = () => resolve({ html, timedOut: deadline.aborted })
+    reviewSignal.addEventListener('abort', onAbort, { once: true })
+  })
+
+  const runReview = async () => {
+    for (const provider of providerOrder(selectedId, 'review', unavailable).slice(0, 2)) {
+      if (reviewSignal.aborted) break
+      try {
+        const raw = await provider.fn(messages, reviewSignal, 3000)
+        if (reviewSignal.aborted) break
+        const review = parseJsonResponse(raw)
+        if (!Array.isArray(review?.edits) || review.edits.length > 8) continue
+        if (!review.edits.length) return { html, reviewer: provider.label }
+        const updated = applyPageEdits(html, raw)
+        if (html.replace(stylesheet, '$1$2') !== updated.replace(stylesheet, '$1$2')) continue
+        return { html: validateGeneratedHtml(updated, prompt), reviewer: provider.label }
+      } catch (error) {
+        recordProviderFailure(provider, error, unavailable)
+      }
     }
+    return { html, timedOut: deadline.aborted }
   }
-  return { html }
+
+  try {
+    signal?.throwIfAborted()
+    const result = await Promise.race([runReview(), stopped])
+    signal?.throwIfAborted()
+    return result
+  } finally {
+    reviewSignal.removeEventListener('abort', onAbort)
+  }
 }
 
 async function* editPage(selectedId, history, prompt, currentHtml, research, unavailable, signal) {
@@ -529,40 +612,59 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   const messages = buildMessages(history, prompt, design, notes.context)
   const order = providerOrder(selectedId, 'build', unavailable)
   let generationError
+  let checkpoint = ''
 
   for (const provider of order) {
     if (!provider.stream) continue
     let streamedCode = false
     let reviewing = false
+    let rawHtml = checkpoint
     try {
-      yield { type: 'agent', agent: 'build', status: 'running', detail: `Building with ${provider.label}.` }
+      const detail = checkpoint
+        ? `Resuming at line ${checkpoint.split('\n').length} with ${provider.label}.`
+        : `Building with ${provider.label}.`
+      yield { type: 'agent', agent: 'build', status: 'running', detail }
       yield { type: 'provider_try', stage: 'code', provider: provider.label }
-      const attemptMessages = generationError
-        ? [...messages, { role: 'user', content: `The previous output failed validation. Address this issue in the new output: ${generationError}` }]
-        : messages
+      const attemptMessages = checkpoint
+        ? continuationMessages(messages, checkpoint, generationError)
+        : generationError
+          ? [...messages, { role: 'user', content: `The previous output failed validation. Address this issue in the new output: ${generationError}` }]
+          : messages
       const timeout = AbortSignal.timeout(110000)
       const buildSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
-      const iterator = provider.stream(attemptMessages, buildSignal)
-      const first = await iterator.next()
-      if (first.done || !first.value) {
-        await iterator.return?.()?.catch?.(() => {})
-        continue
+      const stream = provider.stream(attemptMessages, buildSignal)
+      const chunks = checkpoint ? continuationDeltas(stream, checkpoint) : stream
+      try {
+        for await (const chunk of chunks) {
+          if (!chunk) continue
+          if (!streamedCode) {
+            streamedCode = true
+            console.log(`${checkpoint ? 'Continuing' : 'Streaming'} from: ${provider.label}`)
+            yield { type: 'meta', provider: provider.label, resumeFrom: checkpoint.length }
+          }
+          rawHtml += chunk
+          yield { type: 'delta', text: chunk }
+        }
+      } catch (error) {
+        signal?.throwIfAborted()
+        if (!streamedCode || !/<\/html>/i.test(rawHtml)) throw error
+        recordProviderFailure(provider, error, unavailable)
       }
-      streamedCode = true
-      console.log(`Streaming from: ${provider.label}`)
-      yield { type: 'meta', provider: provider.label }
-      let rawHtml = first.value
-      yield { type: 'delta', text: first.value }
-      for await (const chunk of iterator) {
-        if (!chunk) continue
-        rawHtml += chunk
-        yield { type: 'delta', text: chunk }
+      if (!streamedCode) throw new Error('The model returned no new code.')
+      yield {
+        type: 'agent',
+        agent: 'build',
+        status: 'done',
+        detail: checkpoint
+          ? `Finished the existing draft with ${provider.label}.`
+          : `Built one HTML file with ${provider.label}.`
       }
-      yield { type: 'agent', agent: 'build', status: 'done', detail: `Built one HTML file with ${provider.label}.` }
       reviewing = true
       yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking links, script syntax, and layout.' }
       const draft = validateGeneratedHtml(rawHtml, prompt)
-      const { html, reviewer } = await reviewStyles(selectedId, draft, messages.at(-1).content, prompt, unavailable, signal)
+      yield { type: 'preview_ready', html: draft, summary: writeBuildReport(design, false, false) }
+      yield { type: 'agent', agent: 'review', status: 'running', detail: 'Preview ready. Checking CSS layout for up to 12 seconds.' }
+      const { html, reviewer, timedOut } = await reviewStyles(selectedId, draft, messages.at(-1).content, prompt, unavailable, signal)
       const refined = html !== draft
       yield {
         type: 'agent',
@@ -570,17 +672,25 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
         status: 'done',
         detail: reviewer
           ? `${reviewer} ${refined ? 'refined' : 'reviewed'} the CSS. Code checks passed.`
-          : 'Code checks passed. Kept the generated CSS.'
+          : timedOut
+            ? 'Layout review timed out. Kept the validated preview.'
+            : 'Code checks passed. Kept the generated CSS.'
       }
       yield { type: 'agent', agent: 'respond', status: 'done', detail: 'Prepared the preview and build summary.' }
       yield { type: 'done', provider: provider.label, summary: writeBuildReport(design, false, refined), ...(html !== rawHtml.trim() && { html }) }
       return
     } catch (e) {
-      if (e.name === 'AbortError' || signal?.aborted) throw e
+      if (signal?.aborted) throw e
       recordProviderFailure(provider, e, unavailable)
       if (streamedCode) generationError = e.message
+      checkpoint = unfinishedDocument(rawHtml) || checkpoint
       if (reviewing) yield { type: 'agent', agent: 'review', status: 'retry', detail: e.message }
-      yield { type: 'agent', agent: 'build', status: 'retry', detail: 'Trying the next model.' }
+      yield {
+        type: 'agent',
+        agent: 'build',
+        status: 'retry',
+        detail: checkpoint ? 'Draft retained. Switching models to continue.' : 'Trying the next model.'
+      }
       console.log(`Stream failed: ${provider.label} — ${e.message}`)
     }
   }

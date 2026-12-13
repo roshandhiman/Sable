@@ -40,11 +40,11 @@ async function* sseDeltas(res, extract, finishReason, successReason) {
         try { event = JSON.parse(payload) } catch { continue }
         if (event?.error) throw providerError(Number(event.error.code) || 502)
         const reason = finishReason(event)
+        const delta = extract(event)
+        if (delta) yield delta
         if (reason && reason !== successReason) {
           throw new Error('The AI provider ended generation early (' + reason + ').')
         }
-        const delta = extract(event)
-        if (delta) yield delta
         if (reason === successReason) return
       }
       if (done) throw new Error('The AI provider disconnected before finishing.')

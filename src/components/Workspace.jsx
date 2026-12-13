@@ -41,6 +41,7 @@ import AuthModal from './AuthModal';
 import { GithubPushModal } from './GithubPush';
 import ElectricBorder from './ui/ElectricBorder';
 import AgentActivity from './workspace/AgentActivity';
+import ElapsedTime from './workspace/ElapsedTime';
 import DesignSystemBoard from './workspace/DesignSystemBoard';
 import { ExportModal, FullscreenPreviewModal, ShareModal } from './workspace/WorkspaceModals';
 import { buildPreviewHtml } from '../lib/previewHtml';
@@ -198,6 +199,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
   const [usedProvider, setUsedProvider] = useState(saved?.provider || '');
   const [tryingProvider, setTryingProvider] = useState('');
   const [phase, setPhase] = useState(saved?.html ? 'ready' : 'idle');
+  const isGenerating = phase === 'thinking' || phase === 'streaming' || phase === 'reviewing';
   const [composerText, setComposerText] = useState('');
   const [contextChip, setContextChip] = useState(saved?.design?.brandName || '');
   const [versions, setVersions] = useState(restored.versions || []);
@@ -381,6 +383,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
         provider: '',
         summary: '',
         error: '',
+        startedAt,
         durationSec: 0,
         done: false,
       };
@@ -404,6 +407,9 @@ function WorkspaceSession({ id, owner, work, initialState }) {
       let raw = '';
       let completed = false;
       let reviewedHtml;
+      let validatedHtml;
+      let validatedSummary = '';
+      let reviewTimer;
       let agentActivity = {};
       let responseSummary = '';
       let codeTimer = null;
@@ -418,6 +424,53 @@ function WorkspaceSession({ id, owner, work, initialState }) {
       const scheduleCode = () => {
         if (codeTimer === null) codeTimer = setTimeout(flushCode, 80);
       };
+
+      const elapsedSeconds = () => Math.floor((Date.now() - startedAt) / 1000);
+
+      const showPreview = (html, focus) => {
+        setActiveDesign(latestDesign || previousDesign);
+        setContextChip((latestDesign || previousDesign)?.brandName || '');
+        setUsedProvider(latestProvider);
+        setDisplayedCode(html);
+        setFullCode(html);
+        setPreviewReady(true);
+        if (focus) {
+          setSelectedBoard('preview');
+          if (!existingHtml) fitBoards(['design', 'code', 'preview']);
+        }
+      };
+
+      const saveResult = (html, summary, activity, publish) => {
+        const nextTurns = [...previousTurns, {
+          ...newTurn,
+          thinkingText,
+          agentActivity: activity,
+          done: true,
+          design: latestDesign,
+          provider: latestProvider,
+          durationSec: elapsedSeconds(),
+          summary,
+        }];
+        const nextVersions = [...previousVersions.slice(0, previousVersion + 1), {
+          html,
+          design: latestDesign || previousDesign,
+          provider: latestProvider,
+          requests: [...requests, trimmed],
+        }];
+        const nextIndex = nextVersions.length - 1;
+        if (publish) {
+          setTurns(nextTurns);
+          setVersions(nextVersions);
+          setVersionIndex(nextIndex);
+        }
+        persistWork(nextVersions, nextIndex, nextTurns, modelId);
+      };
+
+      const skippedReviewActivity = () => ({
+        ...agentActivity,
+        review: { status: 'done', detail: 'Code checks passed. Kept the validated preview.' },
+        respond: { status: 'done', detail: 'Saved the preview and build summary.' },
+      });
 
       try {
         const res = await fetch('/api/generate/stream', {
@@ -485,15 +538,16 @@ function WorkspaceSession({ id, owner, work, initialState }) {
               if (!existingHtml && receivedDelta) {
                 if (codeTimer !== null) clearTimeout(codeTimer);
                 codeTimer = null;
-                receivedDelta = false;
-                raw = '';
-                setDisplayedCode('');
+                const resumeFrom = event.resumeFrom || 0;
+                receivedDelta = resumeFrom > 0;
+                raw = raw.slice(0, resumeFrom);
+                setDisplayedCode(cleanLiveHtml(raw));
               }
               latestProvider = event.provider;
               setUsedProvider(latestProvider);
               setTryingProvider('');
               setCodingStarted(true);
-              if (!existingHtml) {
+              if (!existingHtml && !event.resumeFrom) {
                 setSelectedBoard('code');
                 fitBoards(['design', 'code']);
               }
@@ -503,7 +557,17 @@ function WorkspaceSession({ id, owner, work, initialState }) {
               throw new Error(event.message || 'Generation failed');
             } else if (event.type === 'design_review') {
               updateTurn((turn) => ({ ...turn, reviewingDesign: true }));
+            } else if (event.type === 'preview_ready' && typeof event.html === 'string') {
+              validatedHtml = event.html;
+              validatedSummary = event.summary || 'Website ready. Code checks passed.';
+              if (codeTimer !== null) clearTimeout(codeTimer);
+              codeTimer = null;
+              showPreview(validatedHtml, true);
+              setPhase('reviewing');
+              reviewTimer = setTimeout(() => controller.abort(), 15000);
+              saveResult(validatedHtml, validatedSummary, skippedReviewActivity(), false);
             } else if (event.type === 'done') {
+              clearTimeout(reviewTimer);
               if (typeof event.html === 'string') reviewedHtml = event.html;
               if (typeof event.summary === 'string') responseSummary = event.summary;
               completed = !existingHtml || event.mode === 'edit';
@@ -522,57 +586,39 @@ function WorkspaceSession({ id, owner, work, initialState }) {
         if (abortRef.current !== controller) return;
         controller.signal.throwIfAborted();
         if (codeTimer) clearTimeout(codeTimer);
-        const finalHtml = existingHtml ? raw : reviewedHtml ?? cleanLiveHtml(raw);
+        const finalHtml = existingHtml ? raw : reviewedHtml ?? validatedHtml ?? cleanLiveHtml(raw);
         if (!completed || !/^(?:<!doctype html\b|<html\b)/i.test(finalHtml.trimStart()) || !/<\/html>\s*$/i.test(finalHtml)) {
           throw new Error('Generation ended before a complete page was received.');
         }
 
-        setActiveDesign(latestDesign || previousDesign);
-        setContextChip((latestDesign || previousDesign)?.brandName || '');
-        setUsedProvider(latestProvider);
-        setDisplayedCode(finalHtml);
-        setFullCode(finalHtml);
-        setPreviewReady(true);
+        showPreview(finalHtml, !validatedHtml);
         setPhase('ready');
-        setSelectedBoard('preview');
-        if (!existingHtml) fitBoards(['design', 'code', 'preview']);
-
-        const nextTurns = [...previousTurns, {
-          ...newTurn,
-          thinkingText,
-          agentActivity,
-          done: true,
-          design: latestDesign,
-          provider: latestProvider,
-          durationSec: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
-          summary: responseSummary || (existingHtml ? 'Updated the current website.' : latestDesign?.thoughtSummary || ''),
-        }];
-        const nextVersions = [...previousVersions.slice(0, previousVersion + 1), {
-          html: finalHtml,
-          design: latestDesign || previousDesign,
-          provider: latestProvider,
-          requests: [...requests, trimmed],
-        }];
-        const nextIndex = nextVersions.length - 1;
-        setTurns(nextTurns);
-        setVersions(nextVersions);
-        setVersionIndex(nextIndex);
-        persistWork(nextVersions, nextIndex, nextTurns, modelId);
+        const summary = responseSummary || (existingHtml ? 'Updated the current website.' : latestDesign?.thoughtSummary || '');
+        saveResult(finalHtml, summary, agentActivity, true);
       } catch (err) {
         if (abortRef.current !== controller) return;
+        if (validatedHtml) {
+          showPreview(validatedHtml, false);
+          setPhase('ready');
+          saveResult(validatedHtml, validatedSummary, skippedReviewActivity(), true);
+          return;
+        }
         setActiveDesign(previousDesign);
         setContextChip(previousDesign?.brandName || '');
-        setDisplayedCode(existingHtml);
-        setCodingStarted(Boolean(existingHtml));
+        const retainedCode = existingHtml || cleanLiveHtml(raw);
+        setDisplayedCode(retainedCode);
+        setCodingStarted(Boolean(retainedCode));
         setUsedProvider(previousProvider);
         setComposerText((draft) => draft || trimmed);
         setPhase(existingHtml ? 'ready' : 'error');
         updateTurn((turn) => ({
           ...turn,
           done: true,
+          durationSec: elapsedSeconds(),
           error: controller.signal.aborted ? 'Generation stopped.' : err.message || 'Generation failed',
         }));
       } finally {
+        clearTimeout(reviewTimer);
         if (codeTimer) clearTimeout(codeTimer);
         if (abortRef.current === controller) {
           abortRef.current = null;
@@ -952,7 +998,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
           <div className="ws-sidebar__header">
             <div className="ws-chat-status-pill">
               <div
-                className={`ws-chat-dots ${phase === 'thinking' || phase === 'streaming' ? 'is-active' : ''}`}
+                className={`ws-chat-dots ${isGenerating ? 'is-active' : ''}`}
               >
                 <span />
                 <span />
@@ -984,7 +1030,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
                 <div key={turn.id} className="ws-turn">
                   <div className="ws-user-bubble">{turn.prompt}</div>
 
-                  {(hasAgentActivity || turn.thinkingText || !turn.done) && (
+                  {(hasAgentActivity || turn.thinkingText || turn.startedAt || !turn.done) && (
                     <div className="ws-thinking-card">
                       <button
                         type="button"
@@ -1013,7 +1059,10 @@ function WorkspaceSession({ id, owner, work, initialState }) {
                                       : 'Preparing the design...'}
                           </span>
                         </span>
-                        {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                        <span className="ws-thinking-toggle__right">
+                          <ElapsedTime startedAt={turn.startedAt} durationSec={turn.durationSec} done={turn.done} />
+                          {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                        </span>
                       </button>
 
                       {!isCollapsed && (hasAgentActivity
@@ -1094,12 +1143,12 @@ function WorkspaceSession({ id, owner, work, initialState }) {
 
                 <div className="ws-composer__footer">
                   <span className="ws-composer__meta">{activeModelObj?.label}</span>
-                  {phase === 'thinking' || phase === 'streaming' ? (
+                  {isGenerating ? (
                     <button
                       type="button"
                       className="ws-send-btn ws-send-btn--stop"
                       onClick={handleStop}
-                      title="Stop generation"
+                      title={phase === 'reviewing' ? 'Skip layout review' : 'Stop generation'}
                     >
                       <Square size={12} fill="currentColor" />
                     </button>
