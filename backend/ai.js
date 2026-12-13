@@ -1,3 +1,4 @@
+import { selectEditContext } from './pageEditContext.js'
 import path from 'path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Script } from 'node:vm'
@@ -539,31 +540,53 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
     throw new Error('The current HTML must be a nonempty document under 160,000 characters.')
   }
   const siteKit = chooseEditKit(prompt, currentHtml)
-  const messages = [
-    {
-      role: 'system',
-      content: 'Edit the existing website in its single HTML document. When adding or changing a view, update related navigation, hash routing, and interactions in the same edit. Keep all CSS and JavaScript inline and preserve other views. Apply only the latest request. Use prior requests as project context and use the current HTML as the source of truth. Use research excerpts only as optional reference material. Preserve existing Sable component styles and scripts. If requested, change the component hooks in the site markup while keeping unrelated content and behavior. Preserve everything unrelated to this edit, including branding, layout, styles, scripts, and prior edits. When asked to polish the design, inspect the existing CSS and actual page markup. Improve alignment, type hierarchy, spacing, color contrast, control states, and mobile reflow in the rendered UI. Use shared design tokens across the affected views. Verify every CSS selector matches the markup and that responsive rules and visibility styles preserve all existing workflows and state transitions. Return only a JSON object {"edits":[{"find":"exact unique text copied verbatim from the current HTML","replace":"replacement text"}]}. Use the smallest unique exact matches, including whitespace and punctuation. To insert content, replace a short unique anchor with itself plus the new content. For deletion, use an empty replacement. Apply edits sequentially. Never return or replace the entire document. Do not add code comments.'
-    },
-    { role: 'user', content: JSON.stringify({ previousRequests: history, currentHtml, request: prompt, research, ...(siteKit && { components: describeSiteKit(siteKit) }) }) }
-  ]
+  const instruction = 'Edit the existing website in its single HTML document. When adding or changing a view, update related navigation, hash routing, and interactions in the same edit. Keep all CSS and JavaScript inline and preserve other views. Apply only the latest request. Use prior requests as project context and use the current HTML as the source of truth. Use research excerpts only as optional reference material. Preserve existing Sable component styles and scripts. If requested, change the component hooks in the site markup while keeping unrelated content and behavior. Preserve everything unrelated to this edit, including branding, layout, styles, scripts, and prior edits. When asked to polish the design, inspect the existing CSS and actual page markup. Improve alignment, type hierarchy, spacing, color contrast, control states, and mobile reflow in the rendered UI. Use shared design tokens across the affected views. Verify every CSS selector matches the markup and that responsive rules and visibility styles preserve all existing workflows and state transitions. Return only a JSON object {"edits":[{"find":"exact unique text copied verbatim from the current HTML","replace":"replacement text"}]}. Use the smallest unique exact matches, including whitespace and punctuation. To insert content, replace a short unique anchor with itself plus the new content. For deletion, use an empty replacement. Apply edits sequentially. Never return or replace the entire document. Do not add code comments.'
+  const order = providerOrder(selectedId, 'build', unavailable)
+  const tooLarge = error => error.status === 413
 
   let failure
-  for (const provider of providerOrder(selectedId, 'build', unavailable)) {
+  for (const provider of order) {
     signal?.throwIfAborted()
     yield { type: 'agent', agent: 'build', status: 'running', detail: `Editing with ${provider.label}.` }
     yield { type: 'provider_try', stage: 'edit', provider: provider.label }
     let reviewing = false
     try {
-      let response = ''
-      const timeout = AbortSignal.timeout(45000)
-      const editSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
-      const attemptMessages = failure
-        ? [...messages, { role: 'user', content: `The previous attempt failed: ${failure.message}` }]
-        : messages
-      for await (const delta of provider.stream(attemptMessages, editSignal)) response += delta
-      const editedHtml = applyPageEdits(currentHtml, response)
+      let editedHtml
+      const ceilings = provider.id === localModelId ? [7800, 4200] : [
+        provider.id.startsWith('gemini-') ? currentHtml.length : 44000, 23000, 9500
+      ]
+      const budgets = [...new Set(ceilings.map(ceiling => Math.min(ceiling, currentHtml.length)))]
+      for (const budget of budgets) {
+        const compact = budget < currentHtml.length
+        const source = selectEditContext(currentHtml, prompt, budget)
+        const messages = [
+          { role: 'system', content: instruction },
+          { role: 'user', content: [
+            compact ? 'The source below contains excerpts. Use exact anchors within an excerpt only. Omission markers are not part of the document.' : '',
+            `Latest request:\n${prompt}`,
+            `Previous requests:\n${JSON.stringify(history).slice(-2400)}`,
+            ...(compact ? [] : [research]),
+            ...(siteKit ? [describeSiteKit(siteKit)] : []),
+            `Existing source:\n${source}`
+          ].filter(Boolean).join('\n\n') }
+        ]
+        try {
+          let response = ''
+          const timeout = AbortSignal.timeout(provider.id === localModelId ? 180000 : 60000)
+          const editSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
+          const outputLimit = compact ? (provider.id === localModelId ? 1800 : 4096) : undefined
+          for await (const delta of provider.stream(messages, editSignal, outputLimit)) response += delta
+          editedHtml = applyPageEdits(currentHtml, response)
+          break
+        } catch (error) {
+          signal?.throwIfAborted()
+          if (!tooLarge(error) || budget === budgets.at(-1)) throw error
+          yield { type: 'agent', agent: 'build', status: 'running', detail: 'The model rejected the request size. Retrying with the relevant code sections.' }
+        }
+      }
       const composed = siteKit ? applySiteKit(editedHtml, siteKit) : { html: editedHtml, used: [] }
       const html = composed.html.length <= 160000 ? composed.html : editedHtml
+      if (html === currentHtml) throw new Error('The edit left the current page unchanged.')
       yield {
         type: 'agent',
         agent: 'build',
@@ -580,7 +603,7 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
       yield { type: 'done', mode: 'edit', provider: provider.label, summary: writeBuildReport(null, true) }
       return
     } catch (error) {
-      if (signal?.aborted || error.name === 'AbortError') throw error
+      signal?.throwIfAborted()
       failure = error
       recordProviderFailure(provider, error, unavailable)
       if (reviewing) yield { type: 'agent', agent: 'review', status: 'retry', detail: error.message }
@@ -589,7 +612,8 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
     }
   }
 
-  throw new Error('Could not apply the edit to the current page. ' + (failure?.message || 'Try again.'))
+  const reason = tooLarge(failure || {}) ? 'The available models could not accept the edit size. Try one smaller change.' : failure?.message || 'Try again.'
+  throw new Error('Could not apply the edit to the current page. ' + reason)
 }
 
 async function* streamPreparedWebsite(website, prompt, signal) {

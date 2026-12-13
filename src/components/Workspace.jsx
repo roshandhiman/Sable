@@ -591,7 +591,14 @@ function WorkspaceSession({ id, owner, work, initialState }) {
           throw new Error('Generation ended before a complete page was received.');
         }
 
+        if (existingHtml && finalHtml === existingHtml) {
+          throw new Error('The edit left the current page unchanged.');
+        }
         showPreview(finalHtml, !validatedHtml);
+        if (existingHtml) {
+          setPreviewRefreshKey((key) => key + 1);
+          fitBoards(['code', 'preview']);
+        }
         setPhase('ready');
         const summary = responseSummary || (existingHtml ? 'Updated the current website.' : latestDesign?.thoughtSummary || '');
         saveResult(finalHtml, summary, agentActivity, true);
@@ -1077,11 +1084,11 @@ function WorkspaceSession({ id, owner, work, initialState }) {
 
                   {turn.done && !turn.error && (
                     <div className="ws-artifact-pill">
-                      <span>{visibleBoardKeys.length} Boards + design system</span>
+                      <span>{turn.editing ? 'Code and preview updated' : visibleBoardKeys.length + ' Boards + design system'}</span>
                       <button
                         type="button"
                         className="ws-artifact-pill__btn"
-                        onClick={() => fitBoards(visibleBoardKeys)}
+                        onClick={() => fitBoards(turn.editing ? ['code', 'preview'] : visibleBoardKeys)}
                       >
                         View
                       </button>
