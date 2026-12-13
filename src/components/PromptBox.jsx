@@ -1,21 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom';
 import './PromptBox.css';
-const FALLBACK_MODELS = [
-  { id: 'groq-gpt120b', label: 'GPT-OSS 120B (Groq)' },
-  { id: 'groq-gpt20b', label: 'GPT-OSS 20B (Groq)' },
-  { id: 'groq-qwen', label: 'Qwen 3 27B (Groq)' },
-  { id: 'mistral-codestral', label: 'Codestral (Mistral)' },
-  { id: 'mistral-7b', label: 'Mistral 7B (Mistral)' },
-  { id: 'gemini-flash', label: 'Gemini Flash' },
-  { id: 'openrouter-deepseek', label: 'DeepSeek V3' },
-  { id: 'openrouter-llama', label: 'Llama 3.3 70B' },
-]
+const FALLBACK_MODELS = [{ id: 'auto-free', label: 'Auto (Free)' }];
 
 export default function PromptBox({ isDarkMode = true }) {
   const [prompt,setPrompt] = useState('');
   const [models, setModels]=useState(FALLBACK_MODELS)
-  const [selectedModel,setSelectedModel] = useState('groq-gpt120b')
+  const [selectedModel,setSelectedModel] = useState(FALLBACK_MODELS[0].id)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const navigate = useNavigate();
   useEffect(() => {
@@ -24,7 +15,7 @@ export default function PromptBox({ isDarkMode = true }) {
       .then(data => {
         if (Array.isArray(data) && data.length) {
           setModels(data);
-          setSelectedModel(data[0].id);
+          setSelectedModel((current) => data.some((model) => model.id === current) ? current : data[0].id);
         }
       })
       .catch(()=>{});

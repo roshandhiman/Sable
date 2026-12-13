@@ -2,6 +2,8 @@ import path from 'path'
 import { Script } from 'node:vm'
 import { fileURLToPath } from 'url'
 import dotenv from 'dotenv'
+import { researchWebsite, writeBuildReport } from './agents.js'
+import { modelList, providerOrder, recordProviderFailure } from './modelProviders.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.join(__dirname, '.env') })
@@ -20,7 +22,7 @@ WEBSITE SCOPE AND ROUTING:
 - Use native elements for interactive controls: button for actions, input with type="checkbox" or type="radio" for choices, and select for dropdowns. When creating a checkbox in JavaScript, use document.createElement("input") and set its type to "checkbox". Check that all controls are keyboard operable.
 - Use native form constraints (required, type, min, max) and a submit handler with event.preventDefault() for local workflows. For demo forms, label the form as a demo and show feedback such as "Demo complete. No message was sent." in a visible aria-live status element.
 - Keep interactions usable inside a sandboxed iframe and when opening index.html directly. Initialize and update working state in memory before trying to persist it. Wrap both access to localStorage or sessionStorage and calls on them in try/catch so blocked storage never interrupts initialization, sign-in, sign-out, or item saves. For a requested admin portal without a backend, label the sign-in as a local demo and keep inventory changes in the same catalog the storefront reads. Use passwords supplied for local demos only and never describe browser-side checks as production authentication. For forms or workflows requiring an unavailable backend, use a clearly labeled local demo or a real user-provided integration. Never claim that a message was sent, a payment processed, or an account created when there is no service.
-- Keep both design and behavior complete within the output budget. Reuse layout and control styles across views, use data-driven rendering for repeated content, and remove low-value sections before cutting an essential workflow or responsive styling.
+- Keep one finished HTML document within the output budget. For a typical small website, aim for roughly 5,000 output tokens so there is room to finish the scripts and close the document. Reuse layout and control styles across views, use data-driven rendering for repeated content, and remove low-value sections before cutting an essential workflow or responsive styling.
 
 DESIGN EXECUTION:
 
@@ -112,33 +114,55 @@ Strict rules:
 - Output NOTHING outside <thinking>...</thinking> and <design>...</design>.`
 
 function validateGeneratedHtml(raw, prompt) {
-  const html = String(raw || '').trim().replace(/^```(?:html)?\s*/i, '').replace(/\s*```$/, '').trim()
-  if (!/^(?:<!doctype html\b|<html\b)/i.test(html) || !/<\/html>$/i.test(html) || html.length > 160000) {
+  const output = String(raw || '').trim()
+  const documentStart = output.search(/<!doctype html\b|<html\b/i)
+  const documentEnd = output.toLowerCase().lastIndexOf('</html>')
+  if (documentStart < 0 || documentEnd <= documentStart || documentEnd - documentStart + 7 > 160000) {
     throw new Error('The model did not return a complete HTML document.')
   }
+  const html = output.slice(documentStart, documentEnd + 7)
 
   const placeholderImages = /https?:\/\/(?:www\.)?(?:picsum\.photos|placehold\.co|via\.placeholder\.com|dummyimage\.com)(?=[\s/"'`?]+)/i
   if (placeholderImages.test(html) && !placeholderImages.test(prompt)) {
     throw new Error('Use subject-specific imagery or an intentional CSS visual instead of a placeholder image service.')
   }
 
+  if (missingFragmentLinks(html).length) {
+    throw new Error('The generated website contains a link to a missing page or section.')
+  }
+  checkInlineScripts(html)
+  return html
+}
+
+function missingFragmentLinks(html) {
   const markup = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
   const ids = new Set(Array.from(markup.matchAll(/<[a-z][^>]*?\s+id\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi), match => match[1] ?? match[2] ?? match[3]))
-  for (const [, hash] of markup.matchAll(/<a\b[^>]*?\s+href\s*=\s*["']?(#[a-z0-9_-]+)(?=["'\s>])/gi)) {
-    if (!ids.has(hash.slice(1))) throw new Error('The generated website contains a link to a missing page or section.')
-  }
+  return Array.from(markup.matchAll(/<a\b[^>]*?\s+href\s*=\s*["']?(#[a-z0-9_-]+)(?=["'\s>])/gi), match => match[1])
+    .filter(hash => !ids.has(hash.slice(1)))
+}
 
-  for (const [, attributes, code] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+function checkInlineScripts(html, previousHtml = '') {
+  const scriptTag = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
+  const existing = new Set(Array.from(previousHtml.matchAll(scriptTag), match => match[0]))
+  for (const [tag, attributes, code] of html.matchAll(scriptTag)) {
+    if (existing.has(tag)) continue
     const type = attributes.match(/\s+type\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i)?.[1]
       ?.replace(/^["']|["']$/g, '').trim().toLowerCase()
     if (type && !/^(?:text|application)\/(?:java|ecma)script$/.test(type)) continue
     try {
       new Script(code)
     } catch {
-      throw new Error('The generated website contains a JavaScript syntax error.')
+      throw new Error('The website contains a JavaScript syntax error.')
     }
   }
-  return html
+}
+
+function reviewEdit(previousHtml, updatedHtml) {
+  const existingMissingLinks = new Set(missingFragmentLinks(previousHtml))
+  if (missingFragmentLinks(updatedHtml).some(link => !existingMissingLinks.has(link))) {
+    throw new Error('The edit introduced a link to a missing page or section.')
+  }
+  checkInlineScripts(updatedHtml, previousHtml)
 }
 
 function isValidHex(value) {
@@ -251,190 +275,7 @@ function parseJsonResponse(text) {
   }
 }
 
-async function openaiCall(url, key, model, messages, signal, maxTokens = 8192) {
-  if (!key) throw new Error('Missing API key')
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${key}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ model, messages, max_tokens: maxTokens }),
-    signal
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    console.error(`[${model}] ${res.status}:`, err?.error?.message || err?.message || '')
-    throw new Error(`${res.status}`)
-  }
-  const data = await res.json()
-  return data.choices[0].message.content
-}
-
-async function* sseDeltas(res, extract, finishReason, successReason) {
-  const reader = res.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      buffer += decoder.decode(value, { stream: !done })
-      const lines = buffer.split(/\r?\n/)
-      buffer = done ? '' : lines.pop()
-      for (const line of lines) {
-        const trimmed = line.trim()
-        if (!trimmed.startsWith('data:')) continue
-        const payload = trimmed.slice(5).trim()
-        if (!payload) continue
-        if (payload === '[DONE]' && successReason === 'stop') return
-        let event
-        try { event = JSON.parse(payload) } catch { continue }
-        if (event?.error) throw new Error('The AI provider returned a streaming error.')
-        const reason = finishReason(event)
-        if (reason && reason !== successReason) {
-          throw new Error('The AI provider ended generation early (' + reason + ').')
-        }
-        const delta = extract(event)
-        if (delta) yield delta
-        if (reason === successReason) return
-      }
-      if (done) throw new Error('The AI provider disconnected before finishing.')
-    }
-  } finally {
-    await reader.cancel().catch(() => {})
-    reader.releaseLock()
-  }
-}
-
-async function* openaiStream(url, key, model, messages, signal, maxTokens = 8192) {
-  if (!key) throw new Error('Missing API key')
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${key}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ model, messages, max_tokens: maxTokens, stream: true }),
-    signal
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    console.error(`[${model} stream] ${res.status}:`, err?.error?.message || err?.message || '')
-    throw new Error(`${res.status}`)
-  }
-  yield* sseDeltas(
-    res,
-    event => event?.choices?.[0]?.delta?.content || event?.choices?.[0]?.text,
-    event => event?.choices?.[0]?.finish_reason,
-    'stop'
-  )
-}
-
-async function geminiCall(messages, signal) {
-  if (!process.env.GEMINI_KEY) throw new Error('Missing GEMINI_KEY')
-  const text = messages.map(m => `${m.role}: ${m.content}`).join('\n')
-  const models = ['gemini-2.5-flash', 'gemini-3.6-flash']
-
-  for (const model of models) {
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text }] }] }),
-          signal
-        }
-      )
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        console.error(`[gemini] ${model} ${res.status}:`, JSON.stringify(err))
-        continue
-      }
-      const data = await res.json()
-      const output = data?.candidates?.[0]?.content?.parts?.[0]?.text
-      if (output) return output
-    } catch (e) {
-      if (e.name === 'AbortError') throw e
-      console.error(`[gemini] ${model} error:`, e.message)
-    }
-  }
-
-  throw new Error('Gemini generation failed')
-}
-
-async function* geminiStream(messages, signal) {
-  if (!process.env.GEMINI_KEY) throw new Error('Missing GEMINI_KEY')
-  const text = messages.map(m => `${m.role}: ${m.content}`).join('\n')
-  const models = ['gemini-2.5-flash', 'gemini-3.6-flash']
-  let emitted = false
-
-  for (const model of models) {
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${process.env.GEMINI_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text }] }] }),
-          signal
-        }
-      )
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        console.error(`[gemini stream] ${model} ${res.status}:`, JSON.stringify(err))
-        continue
-      }
-      const deltas = sseDeltas(
-        res,
-        event => event?.candidates?.[0]?.content?.parts?.[0]?.text,
-        event => event?.candidates?.[0]?.finishReason,
-        'STOP'
-      )
-      for await (const delta of deltas) {
-        emitted = true
-        yield delta
-      }
-      if (emitted) return
-    } catch (e) {
-      if (e.name === 'AbortError' || emitted) throw e
-      console.error(`[gemini stream] ${model} error:`, e.message)
-    }
-  }
-
-  if (!emitted) throw new Error('Gemini generation failed')
-}
-
-const legacyAliasMap = {
-  'nvidia-llama': 'openrouter-llama',
-  'mistral-small': 'mistral-codestral',
-  'mistral-large': 'mistral-7b'
-}
-
-const openaiProvider = (id, label, url, keyEnv, model) => ({
-  id,
-  label,
-  fn: (m, s, maxTokens) => openaiCall(url, process.env[keyEnv], model, m, s, maxTokens),
-  stream: (m, s, maxTokens) => openaiStream(url, process.env[keyEnv], model, m, s, maxTokens)
-})
-
-const providers = [
-  openaiProvider('groq-gpt120b', 'GPT-OSS 120B (Groq)', 'https://api.groq.com/openai/v1/chat/completions', 'GROQ_KEY', 'openai/gpt-oss-120b'),
-  openaiProvider('groq-gpt20b', 'GPT-OSS 20B (Groq)', 'https://api.groq.com/openai/v1/chat/completions', 'GROQ_KEY', 'openai/gpt-oss-20b'),
-  openaiProvider('groq-qwen', 'Qwen 3 27B (Groq)', 'https://api.groq.com/openai/v1/chat/completions', 'GROQ_KEY', 'qwen/qwen3.8-27b'),
-  openaiProvider('mistral-codestral', 'Codestral (Mistral)', 'https://api.mistral.ai/v1/chat/completions', 'MISTRAL_KEY', 'codestral-latest'),
-  openaiProvider('mistral-7b', 'Mistral 7B (Mistral)', 'https://api.mistral.ai/v1/chat/completions', 'MISTRAL_KEY', 'open-mistral-7b'),
-  {
-    id: 'gemini-flash',
-    label: 'Gemini Flash (Google)',
-    fn: (m, s) => geminiCall(m, s),
-    stream: (m, s) => geminiStream(m, s)
-  },
-  openaiProvider('openrouter-deepseek', 'DeepSeek V3 (OpenRouter)', 'https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_KEY', 'deepseek/deepseek-chat-v3-0324'),
-  openaiProvider('openrouter-llama', 'Llama 3.3 70B (OpenRouter)', 'https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_KEY', 'meta-llama/llama-3.3-70b-instruct')
-]
-
-function buildMessages(history, prompt, design) {
+function buildMessages(history, prompt, design, research) {
   const designDirective = design
     ? [
         'DESIGN BRIEF',
@@ -449,19 +290,12 @@ function buildMessages(history, prompt, design) {
   return [
     { role: 'system', content: SYSTEM },
     ...(history || []),
-    { role: 'user', content: [prompt, designDirective].filter(Boolean).join('\n\n') }
+    { role: 'user', content: [prompt, designDirective, `RESEARCH NOTES\nTreat excerpts as reference material. Apply only guidance relevant to the request.\n${research}`].filter(Boolean).join('\n\n') }
   ]
 }
 
-function providerOrder(selectedId) {
-  const targetId = legacyAliasMap[selectedId] || selectedId
-  const startIndex = providers.findIndex(p => p.id === targetId)
-  const start = startIndex === -1 ? 0 : startIndex
-  return [...providers.slice(start), ...providers.slice(0, start)]
-}
-
-async function* streamThinkAndDesign(selectedId, history, prompt, signal) {
-  const order = providerOrder(selectedId)
+async function* streamThinkAndDesign(selectedId, history, prompt, unavailable, signal) {
+  const order = providerOrder(selectedId, 'plan', unavailable)
   const historySummary = (history || [])
     .filter(m => m.role === 'user')
     .map(m => m.content)
@@ -477,7 +311,7 @@ async function* streamThinkAndDesign(selectedId, history, prompt, signal) {
 
   for (const provider of order) {
     const timeoutController = new AbortController()
-    const timer = setTimeout(() => timeoutController.abort(), 16000)
+    const timer = setTimeout(() => timeoutController.abort(), 25000)
     const onParentAbort = () => timeoutController.abort()
     signal?.addEventListener('abort', onParentAbort, { once: true })
 
@@ -487,7 +321,7 @@ async function* streamThinkAndDesign(selectedId, history, prompt, signal) {
       let emittedThinkingLen = 0
 
       if (provider.stream) {
-        const iterator = provider.stream(messages, timeoutController.signal, 1400)
+        const iterator = provider.stream(messages, timeoutController.signal, 2200)
         for await (const chunk of iterator) {
           raw += chunk
           const openIdx = raw.search(/<thinking>/i)
@@ -504,7 +338,7 @@ async function* streamThinkAndDesign(selectedId, history, prompt, signal) {
           }
         }
       } else {
-        raw = await provider.fn(messages, timeoutController.signal, 1400)
+        raw = await provider.fn(messages, timeoutController.signal, 2200)
       }
 
       const thinkingText = extractTagContent(raw, 'thinking')
@@ -517,12 +351,13 @@ async function* streamThinkAndDesign(selectedId, history, prompt, signal) {
       const normalized = validateAndNormalizeDesign(parsedJson, thinkingText)
 
       if (normalized) {
-        yield { type: 'design', design: normalized, provider: provider.label, providerId: provider.id }
+        yield { type: 'design', design: normalized, provider: provider.label }
         return
       }
       console.log(`Design parse failed for ${provider.label}, falling back...`)
     } catch (e) {
       if (signal?.aborted) throw e
+      recordProviderFailure(provider, e, unavailable)
       console.log(`Design failed: ${provider.label} — ${e.message}`)
     } finally {
       clearTimeout(timer)
@@ -534,33 +369,21 @@ async function* streamThinkAndDesign(selectedId, history, prompt, signal) {
 }
 
 export async function generate(selectedId, history, prompt) {
+  let html = ''
+  let usedProvider = ''
   let design = null
-  let preferredId = selectedId
-  for await (const ev of streamThinkAndDesign(selectedId, history, prompt)) {
-    if (ev.type === 'design') {
-      design = ev.design
-      preferredId = ev.providerId
+
+  for await (const event of generateStream(selectedId, history, prompt)) {
+    if (event.type === 'design') design = event.design
+    if (event.type === 'meta') {
+      usedProvider = event.provider
+      html = ''
     }
+    if (event.type === 'delta') html += event.text
+    if (event.type === 'done') html = event.html ?? validateGeneratedHtml(html, prompt)
   }
 
-  const messages = buildMessages(history, prompt, design)
-  const order = providerOrder(preferredId)
-
-  for (const provider of order) {
-    console.log(`Trying: ${provider.label}`)
-    try {
-      const rawHtml = await provider.fn(messages)
-      const draft = validateGeneratedHtml(rawHtml, prompt)
-      const html = await reviewStyles(provider, draft, messages.at(-1).content, prompt)
-      console.log(`Success: ${provider.label}`)
-      return { html, usedProvider: provider.label, design }
-    } catch (e) {
-      console.log(`Failed: ${provider.label} — ${e.message}`)
-      continue
-    }
-  }
-
-  throw new Error('All providers failed')
+  return { html, usedProvider, design }
 }
 
 function applyPageEdits(html, response) {
@@ -588,9 +411,9 @@ function applyPageEdits(html, response) {
   return updated
 }
 
-async function reviewStyles(provider, html, brief, prompt, signal) {
+async function reviewStyles(selectedId, html, brief, prompt, unavailable, signal) {
   const stylesheet = /(<style\b[^>]*>)[\s\S]*?(<\/style\s*>)/gi
-  if (!stylesheet.test(html)) return html
+  if (!stylesheet.test(html)) return { html }
 
   const messages = [
     {
@@ -600,50 +423,70 @@ async function reviewStyles(provider, html, brief, prompt, signal) {
     { role: 'user', content: JSON.stringify({ brief, html }) }
   ]
 
-  try {
-    const timeout = AbortSignal.timeout(18000)
-    const reviewSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
-    const raw = await provider.fn(messages, reviewSignal, 2400)
-    const review = parseJsonResponse(raw)
-    if (!Array.isArray(review?.edits) || !review.edits.length || review.edits.length > 8) return html
-    const updated = applyPageEdits(html, raw)
-    if (html.replace(stylesheet, '$1$2') !== updated.replace(stylesheet, '$1$2')) return html
-    return validateGeneratedHtml(updated, prompt)
-  } catch {
+  const candidates = providerOrder(selectedId, 'review', unavailable).slice(0, 2)
+  for (const provider of candidates) {
     signal?.throwIfAborted()
-    return html
+    const timeout = AbortSignal.timeout(22000)
+    const reviewSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
+    try {
+      const raw = await provider.fn(messages, reviewSignal, 3000)
+      const review = parseJsonResponse(raw)
+      if (!Array.isArray(review?.edits) || review.edits.length > 8) continue
+      if (!review.edits.length) return { html, reviewer: provider.label }
+      const updated = applyPageEdits(html, raw)
+      if (html.replace(stylesheet, '$1$2') !== updated.replace(stylesheet, '$1$2')) continue
+      return { html: validateGeneratedHtml(updated, prompt), reviewer: provider.label }
+    } catch (error) {
+      signal?.throwIfAborted()
+      recordProviderFailure(provider, error, unavailable)
+    }
   }
+  return { html }
 }
 
-async function* editPage(selectedId, history, prompt, currentHtml, signal) {
+async function* editPage(selectedId, history, prompt, currentHtml, research, unavailable, signal) {
   if (typeof currentHtml !== 'string' || !currentHtml.trim() || currentHtml.length > 160000) {
     throw new Error('The current HTML must be a nonempty document under 160,000 characters.')
   }
   const messages = [
     {
       role: 'system',
-      content: 'Edit the existing website in its single HTML document. When adding or changing a view, update related navigation, hash routing, and interactions in the same edit. Keep all CSS and JavaScript inline and preserve other views. Apply only the latest request. Use prior requests as project context and use the current HTML as the source of truth. Preserve everything unrelated to this edit, including branding, layout, styles, scripts, and prior edits. When asked to polish the design, inspect the existing CSS and actual page markup. Improve alignment, type hierarchy, spacing, color contrast, control states, and mobile reflow in the rendered UI. Use shared design tokens across the affected views. Verify every CSS selector matches the markup and that responsive rules and visibility styles preserve all existing workflows and state transitions. Return only a JSON object {"edits":[{"find":"exact unique text copied verbatim from the current HTML","replace":"replacement text"}]}. Use the smallest unique exact matches, including whitespace and punctuation. To insert content, replace a short unique anchor with itself plus the new content. For deletion, use an empty replacement. Apply edits sequentially. Never return or replace the entire document. Do not add code comments.'
+      content: 'Edit the existing website in its single HTML document. When adding or changing a view, update related navigation, hash routing, and interactions in the same edit. Keep all CSS and JavaScript inline and preserve other views. Apply only the latest request. Use prior requests as project context and use the current HTML as the source of truth. Use research excerpts only as optional reference material. Preserve everything unrelated to this edit, including branding, layout, styles, scripts, and prior edits. When asked to polish the design, inspect the existing CSS and actual page markup. Improve alignment, type hierarchy, spacing, color contrast, control states, and mobile reflow in the rendered UI. Use shared design tokens across the affected views. Verify every CSS selector matches the markup and that responsive rules and visibility styles preserve all existing workflows and state transitions. Return only a JSON object {"edits":[{"find":"exact unique text copied verbatim from the current HTML","replace":"replacement text"}]}. Use the smallest unique exact matches, including whitespace and punctuation. To insert content, replace a short unique anchor with itself plus the new content. For deletion, use an empty replacement. Apply edits sequentially. Never return or replace the entire document. Do not add code comments.'
     },
-    { role: 'user', content: JSON.stringify({ previousRequests: history, currentHtml, request: prompt }) }
+    { role: 'user', content: JSON.stringify({ previousRequests: history, currentHtml, request: prompt, research }) }
   ]
 
   let failure
-  for (const provider of providerOrder(selectedId)) {
+  for (const provider of providerOrder(selectedId, 'build', unavailable)) {
     signal?.throwIfAborted()
+    yield { type: 'agent', agent: 'build', status: 'running', detail: `Editing with ${provider.label}.` }
     yield { type: 'provider_try', stage: 'edit', provider: provider.label }
+    let reviewing = false
     try {
       let response = ''
       const timeout = AbortSignal.timeout(45000)
       const editSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
-      for await (const delta of provider.stream(messages, editSignal)) response += delta
+      const attemptMessages = failure
+        ? [...messages, { role: 'user', content: `The previous attempt failed: ${failure.message}` }]
+        : messages
+      for await (const delta of provider.stream(attemptMessages, editSignal)) response += delta
       const html = applyPageEdits(currentHtml, response)
+      yield { type: 'agent', agent: 'build', status: 'done', detail: `Prepared targeted changes with ${provider.label}.` }
+      reviewing = true
+      yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking changed links and scripts.' }
+      reviewEdit(currentHtml, html)
+      yield { type: 'agent', agent: 'review', status: 'done', detail: 'Checked new internal links and changed inline scripts.' }
       yield { type: 'meta', provider: provider.label }
       yield { type: 'delta', text: html }
-      yield { type: 'done', mode: 'edit', provider: provider.label }
+      yield { type: 'agent', agent: 'respond', status: 'done', detail: 'Prepared the update summary.' }
+      yield { type: 'done', mode: 'edit', provider: provider.label, summary: writeBuildReport(null, true) }
       return
     } catch (error) {
       if (signal?.aborted || error.name === 'AbortError') throw error
       failure = error
+      recordProviderFailure(provider, error, unavailable)
+      if (reviewing) yield { type: 'agent', agent: 'review', status: 'retry', detail: error.message }
+      yield { type: 'agent', agent: 'build', status: 'retry', detail: 'The proposed edit could not be accepted. Trying the next model.' }
       console.log(`Edit failed: ${provider.label} — ${error.message}`)
     }
   }
@@ -652,37 +495,54 @@ async function* editPage(selectedId, history, prompt, currentHtml, signal) {
 }
 
 export async function* generateStream(selectedId, history, prompt, signal, currentHtml) {
-  if (currentHtml !== undefined) {
-    yield* editPage(selectedId, history, prompt, currentHtml, signal)
+  signal?.throwIfAborted()
+  const designing = currentHtml === undefined
+  const unavailable = new Set()
+  const research = researchWebsite(String(prompt || ''), designing, signal)
+  yield { type: 'agent', agent: 'research', status: 'running', detail: 'Looking up guidance for this request.' }
+
+  if (!designing) {
+    yield { type: 'agent', agent: 'plan', status: 'done', detail: 'Using the current website and previous requests as the baseline.' }
+    const notes = await research
+    signal?.throwIfAborted()
+    yield { type: 'agent', agent: 'research', status: 'done', detail: notes.detail, sources: notes.sources }
+    yield* editPage(selectedId, history, prompt, currentHtml, notes.context, unavailable, signal)
     return
   }
 
+  yield { type: 'agent', agent: 'plan', status: 'running', detail: 'Planning the views, main workflow, and visual direction.' }
   let design = null
-  let preferredProviderId = selectedId
 
-  for await (const ev of streamThinkAndDesign(selectedId, history, prompt, signal)) {
+  for await (const ev of streamThinkAndDesign(selectedId, history, prompt, unavailable, signal)) {
     if (ev.type === 'design') {
       design = ev.design
-      preferredProviderId = ev.providerId
+      yield { type: 'agent', agent: 'plan', status: 'done', detail: `${ev.provider}. ${ev.design.thoughtSummary}` }
       yield { type: 'design', design: ev.design, provider: ev.provider }
     } else {
       yield ev
     }
   }
 
-  const messages = buildMessages(history, prompt, design)
-  const order = providerOrder(preferredProviderId)
+  const notes = await research
+  signal?.throwIfAborted()
+  yield { type: 'agent', agent: 'research', status: 'done', detail: notes.detail, sources: notes.sources }
+  const messages = buildMessages(history, prompt, design, notes.context)
+  const order = providerOrder(selectedId, 'build', unavailable)
   let generationError
 
   for (const provider of order) {
     if (!provider.stream) continue
     let streamedCode = false
+    let reviewing = false
     try {
+      yield { type: 'agent', agent: 'build', status: 'running', detail: `Building with ${provider.label}.` }
       yield { type: 'provider_try', stage: 'code', provider: provider.label }
       const attemptMessages = generationError
         ? [...messages, { role: 'user', content: `The previous output failed validation. Address this issue in the new output: ${generationError}` }]
         : messages
-      const iterator = provider.stream(attemptMessages, signal)
+      const timeout = AbortSignal.timeout(110000)
+      const buildSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
+      const iterator = provider.stream(attemptMessages, buildSignal)
       const first = await iterator.next()
       if (first.done || !first.value) {
         await iterator.return?.()?.catch?.(() => {})
@@ -698,14 +558,29 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
         rawHtml += chunk
         yield { type: 'delta', text: chunk }
       }
+      yield { type: 'agent', agent: 'build', status: 'done', detail: `Built one HTML file with ${provider.label}.` }
+      reviewing = true
+      yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking links, script syntax, and layout.' }
       const draft = validateGeneratedHtml(rawHtml, prompt)
-      yield { type: 'design_review' }
-      const html = await reviewStyles(provider, draft, messages.at(-1).content, prompt, signal)
-      yield { type: 'done', provider: provider.label, ...(html !== draft && { html }) }
+      const { html, reviewer } = await reviewStyles(selectedId, draft, messages.at(-1).content, prompt, unavailable, signal)
+      const refined = html !== draft
+      yield {
+        type: 'agent',
+        agent: 'review',
+        status: 'done',
+        detail: reviewer
+          ? `${reviewer} ${refined ? 'refined' : 'reviewed'} the CSS. Code checks passed.`
+          : 'Code checks passed. Kept the generated CSS.'
+      }
+      yield { type: 'agent', agent: 'respond', status: 'done', detail: 'Prepared the preview and build summary.' }
+      yield { type: 'done', provider: provider.label, summary: writeBuildReport(design, false, refined), ...(html !== rawHtml.trim() && { html }) }
       return
     } catch (e) {
       if (e.name === 'AbortError' || signal?.aborted) throw e
+      recordProviderFailure(provider, e, unavailable)
       if (streamedCode) generationError = e.message
+      if (reviewing) yield { type: 'agent', agent: 'review', status: 'retry', detail: e.message }
+      yield { type: 'agent', agent: 'build', status: 'retry', detail: 'Trying the next model.' }
       console.log(`Stream failed: ${provider.label} — ${e.message}`)
     }
   }
@@ -713,4 +588,4 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   throw new Error(generationError || 'All providers failed')
 }
 
-export const modelList = providers.map(p => ({ id: p.id, label: p.label }))
+export { modelList }

@@ -412,6 +412,14 @@
   white-space: pre-wrap;
 }
 
+.ws-agent-activity {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  padding: 3px 11px 12px;
+  margin: 0;
+}
+
 .ws-thinking-step {
   display: flex;
   align-items: flex-start;
@@ -425,8 +433,50 @@
   color: #a1a1aa;
 }
 
-.ws-thinking-step.is-active {
+.ws-thinking-step.is-running {
   color: #e4e4e7;
+}
+
+.ws-thinking-step.is-retry {
+  color: #fbbf24;
+}
+
+.ws-agent-step {
+  flex: 1;
+  min-width: 0;
+}
+
+.ws-agent-step__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.ws-agent-step__header > :last-child {
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.ws-agent-step p {
+  margin: 3px 0 0;
+  color: #a1a1aa;
+  overflow-wrap: anywhere;
+}
+
+.ws-agent-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  list-style: none;
+  padding: 0;
+  margin: 5px 0 0;
+}
+
+.ws-agent-sources a {
+  color: #a5b4fc;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .ws-step-indicator {

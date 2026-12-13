@@ -40,6 +40,7 @@ import 'prismjs/components/prism-javascript';
 import AuthModal from './AuthModal';
 import { GithubPushModal } from './GithubPush';
 import ElectricBorder from './ui/ElectricBorder';
+import AgentActivity from './workspace/AgentActivity';
 import DesignSystemBoard from './workspace/DesignSystemBoard';
 import { ExportModal, FullscreenPreviewModal, ShareModal } from './workspace/WorkspaceModals';
 import { buildPreviewHtml } from '../lib/previewHtml';
@@ -47,16 +48,7 @@ import { displayName, getSessionUser, supabase } from '../lib/supabase';
 import { loadWork, loadWorks, saveWorkLocally, syncWork } from '../lib/works';
 import './Workspace.css';
 
-const FALLBACK_MODELS = [
-  { id: 'groq-gpt120b', label: 'GPT-OSS 120B (Groq)' },
-  { id: 'groq-gpt20b', label: 'GPT-OSS 20B (Groq)' },
-  { id: 'groq-qwen', label: 'Qwen 3 27B (Groq)' },
-  { id: 'mistral-codestral', label: 'Codestral (Mistral)' },
-  { id: 'mistral-7b', label: 'Mistral 7B (Mistral)' },
-  { id: 'gemini-flash', label: 'Gemini Flash (Google)' },
-  { id: 'openrouter-deepseek', label: 'DeepSeek V3 (OpenRouter)' },
-  { id: 'openrouter-llama', label: 'Llama 3.3 70B (OpenRouter)' },
-];
+const FALLBACK_MODELS = [{ id: 'auto-free', label: 'Auto (Free)' }];
 
 const INITIAL_BOARDS = {
   design: { x: 40, y: 40, width: 420, height: 640 },
@@ -192,7 +184,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
   const canvasKey = `sable.workspace.canvas.${id}`;
   const [restored] = useState(() => ({ ...(work ? restoreWork(work) : {}), ...readStorage(localStorage, canvasKey) }));
   const initialPrompt = initialState?.prompt;
-  const initialModel = initialState?.model || 'groq-gpt120b';
+  const initialModel = initialState?.model || FALLBACK_MODELS[0].id;
   const saved = restored.versions?.[restored.versionIndex];
 
   const [models, setModels] = useState(FALLBACK_MODELS);
@@ -256,6 +248,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
       .then((data) => {
         if (Array.isArray(data) && data.length) {
           setModels(data);
+          setSelectedModel((current) => data.some((model) => model.id === current) ? current : data[0].id);
         }
       })
       .catch(() => {});
@@ -411,6 +404,8 @@ function WorkspaceSession({ id, owner, work, initialState }) {
       let raw = '';
       let completed = false;
       let reviewedHtml;
+      let agentActivity = {};
+      let responseSummary = '';
       let codeTimer = null;
       let latestDesign = null;
       let latestProvider = '';
@@ -464,7 +459,11 @@ function WorkspaceSession({ id, owner, work, initialState }) {
               continue;
             }
 
-            if (event.type === 'provider_try') {
+            if (event.type === 'agent') {
+              const activity = { ...agentActivity, [event.agent]: event };
+              agentActivity = activity;
+              updateTurn((turn) => ({ ...turn, agentActivity: activity }));
+            } else if (event.type === 'provider_try') {
               setTryingProvider(event.provider || '');
             } else if (event.type === 'thinking_delta') {
               thinkingText += event.text || '';
@@ -506,6 +505,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
               updateTurn((turn) => ({ ...turn, reviewingDesign: true }));
             } else if (event.type === 'done') {
               if (typeof event.html === 'string') reviewedHtml = event.html;
+              if (typeof event.summary === 'string') responseSummary = event.summary;
               completed = !existingHtml || event.mode === 'edit';
             } else if (event.type === 'delta') {
               if (!receivedDelta && !existingHtml) {
@@ -540,11 +540,12 @@ function WorkspaceSession({ id, owner, work, initialState }) {
         const nextTurns = [...previousTurns, {
           ...newTurn,
           thinkingText,
+          agentActivity,
           done: true,
           design: latestDesign,
           provider: latestProvider,
           durationSec: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
-          summary: existingHtml ? 'Updated the current website.' : latestDesign?.thoughtSummary || '',
+          summary: responseSummary || (existingHtml ? 'Updated the current website.' : latestDesign?.thoughtSummary || ''),
         }];
         const nextVersions = [...previousVersions.slice(0, previousVersion + 1), {
           html: finalHtml,
@@ -978,15 +979,17 @@ function WorkspaceSession({ id, owner, work, initialState }) {
           <div className="ws-chat-thread">
             {turns.map((turn) => {
               const isCollapsed = Boolean(collapsedThoughts[turn.id]);
+              const hasAgentActivity = Boolean(Object.keys(turn.agentActivity || {}).length);
               return (
                 <div key={turn.id} className="ws-turn">
                   <div className="ws-user-bubble">{turn.prompt}</div>
 
-                  {(turn.thinkingText || !turn.done) && (
+                  {(hasAgentActivity || turn.thinkingText || !turn.done) && (
                     <div className="ws-thinking-card">
                       <button
                         type="button"
                         className="ws-thinking-toggle"
+                        aria-expanded={!isCollapsed}
                         onClick={() =>
                           setCollapsedThoughts((prev) => ({
                             ...prev,
@@ -997,23 +1000,25 @@ function WorkspaceSession({ id, owner, work, initialState }) {
                         <span className="ws-thinking-toggle__left">
                           <Lightbulb size={13} />
                           <span>
-                            {turn.editing
-                              ? 'Editing the current page…'
-                              : turn.done
-                                ? `Thought for ${turn.durationSec}s`
-                                : turn.reviewingDesign
-                                  ? 'Reviewing the layout...'
-                                  : turn.design
-                                    ? 'Writing code...'
-                                    : 'Thinking about design...'}
+                            {hasAgentActivity
+                              ? 'Agent activity'
+                              : turn.editing
+                                ? 'Editing the current page…'
+                                : turn.done
+                                  ? `Thought for ${turn.durationSec}s`
+                                  : turn.reviewingDesign
+                                    ? 'Reviewing the layout...'
+                                    : turn.design
+                                      ? 'Writing code...'
+                                      : 'Preparing the design...'}
                           </span>
                         </span>
                         {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                       </button>
 
-                      {!isCollapsed && turn.thinkingText && (
-                        <div className="ws-thinking-stream">{turn.thinkingText}</div>
-                      )}
+                      {!isCollapsed && (hasAgentActivity
+                        ? <AgentActivity activity={turn.agentActivity} stopped={Boolean(turn.error)} />
+                        : turn.thinkingText && <div className="ws-thinking-stream">{turn.thinkingText}</div>)}
                     </div>
                   )}
 
