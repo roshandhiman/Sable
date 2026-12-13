@@ -59,7 +59,7 @@ function openaiProvider(id, label, url, keyEnv, model, options = {}) {
   const { maxTokens = 8192, reasoning } = options
   const send = (messages, signal, budget, stream) => request(
     url,
-    { Authorization: `Bearer ${process.env[keyEnv]}` },
+    keyEnv ? { Authorization: `Bearer ${process.env[keyEnv]}` } : {},
     { model, messages, max_tokens: budget, stream, ...(reasoning && { reasoning }) },
     signal
   )
@@ -155,6 +155,14 @@ const providers = [
   openaiProvider('groq-gpt20b', 'GPT-OSS 20B (Groq)', groq, 'GROQ_KEY', 'openai/gpt-oss-20b')
 ]
 
+const ollama = openaiProvider(
+  'ollama-local', 'Qwen2.5 Coder 7B (Ollama Local)',
+  'http://127.0.0.1:11434/v1/chat/completions', null, 'qwen2.5-coder:7b'
+)
+
+export const localModelId = ollama.id
+export const localModel = { id: ollama.id, label: ollama.label }
+
 const providersById = new Map(providers.map(provider => [provider.id, provider]))
 const planningOrder = ['openrouter-nemotron', 'gemini-hydrogen', 'groq-gpt120b', 'gemini-flash']
 const roleOrder = {
@@ -169,6 +177,7 @@ export const modelList = [
 ]
 
 export function providerOrder(selectedId, role, unavailable) {
+  if (selectedId === localModelId) return unavailable.has(localModelId) ? [] : [ollama]
   const preferred = [selectedId, ...roleOrder[role]]
   const ordered = [...new Set([...preferred, ...providersById.keys()])]
   return ordered.map(id => providersById.get(id)).filter(provider =>

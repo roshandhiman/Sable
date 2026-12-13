@@ -4,7 +4,7 @@ import { Script } from 'node:vm'
 import { fileURLToPath } from 'url'
 import dotenv from 'dotenv'
 import { researchWebsite, writeBuildReport } from './agents.js'
-import { modelList, providerOrder, recordProviderFailure } from './modelProviders.js'
+import { localModelId, modelList, providerOrder, recordProviderFailure } from './modelProviders.js'
 import { applySiteKit, chooseEditKit, chooseSiteKit, describeSiteKit } from './site-kit/index.js'
 import { loadStarter } from './site-kit/starters/index.js'
 
@@ -620,7 +620,8 @@ async function* streamPreparedWebsite(website, prompt, signal) {
 export async function* generateStream(selectedId, history, prompt, signal, currentHtml) {
   signal?.throwIfAborted()
   const designing = currentHtml === undefined
-  const starter = designing ? await loadStarter(prompt).catch(error => {
+  const local = selectedId === localModelId
+  const starter = designing && !local ? await loadStarter(prompt).catch(error => {
     console.error('Could not load local website code:', error.message)
     return null
   }) : null
@@ -643,16 +644,20 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
     return
   }
 
-  yield { type: 'agent', agent: 'plan', status: 'running', detail: 'Planning the views, main workflow, and visual direction.' }
   let design = null
+  if (local) {
+    yield { type: 'agent', agent: 'plan', status: 'done', detail: 'Using the request directly as the design brief for Ollama.' }
+  } else {
+    yield { type: 'agent', agent: 'plan', status: 'running', detail: 'Planning the views, main workflow, and visual direction.' }
 
-  for await (const ev of streamThinkAndDesign(selectedId, history, prompt, unavailable, signal)) {
-    if (ev.type === 'design') {
-      design = ev.design
-      yield { type: 'agent', agent: 'plan', status: 'done', detail: `${ev.provider}. ${ev.design.thoughtSummary}` }
-      yield { type: 'design', design: ev.design, provider: ev.provider }
-    } else {
-      yield ev
+    for await (const ev of streamThinkAndDesign(selectedId, history, prompt, unavailable, signal)) {
+      if (ev.type === 'design') {
+        design = ev.design
+        yield { type: 'agent', agent: 'plan', status: 'done', detail: `${ev.provider}. ${ev.design.thoughtSummary}` }
+        yield { type: 'design', design: ev.design, provider: ev.provider }
+      } else {
+        yield ev
+      }
     }
   }
 
@@ -660,7 +665,13 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   signal?.throwIfAborted()
   yield { type: 'agent', agent: 'research', status: 'done', detail: notes.detail, sources: notes.sources }
   const siteKit = chooseSiteKit(prompt, design)
-  const messages = buildMessages(history, prompt, design, notes.context, siteKit, starter)
+  const messages = local ? [
+    {
+      role: 'system',
+      content: 'Build a polished, responsive website that follows the user’s brief. Return one complete HTML document with inline CSS and vanilla JavaScript, from <!DOCTYPE html> through </html>. Use semantic markup, purposeful typography, and consistent spacing. Build requested views and working interactions, including empty states and form feedback where relevant. Use fragment links only for existing targets. Keep the code compact and finish the entire document. Do not add commentary, Markdown fences, external libraries, or code comments.'
+    },
+    { role: 'user', content: prompt }
+  ] : buildMessages(history, prompt, design, notes.context, siteKit, starter)
   const order = providerOrder(selectedId, 'build', unavailable)
   let generationError
   let checkpoint = ''
@@ -681,7 +692,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
         : generationError
           ? [...messages, { role: 'user', content: `The previous output failed validation. Address this issue in the new output: ${generationError}` }]
           : messages
-      const timeout = AbortSignal.timeout(110000)
+      const timeout = AbortSignal.timeout(local ? 300000 : 110000)
       const buildSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
       const stream = provider.stream(attemptMessages, buildSignal)
       const chunks = checkpoint ? continuationDeltas(stream, checkpoint) : stream
@@ -711,6 +722,12 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
         ? `Finished the existing draft with ${provider.label}.`
         : `Built one HTML file with ${provider.label}.`
       yield { type: 'agent', agent: 'build', status: 'done', detail: buildNote }
+      if (local) {
+        yield { type: 'agent', agent: 'review', status: 'done', detail: 'Document, link, and script checks passed.' }
+        yield { type: 'agent', agent: 'respond', status: 'done', detail: 'Prepared the preview and build summary.' }
+        yield { type: 'done', provider: provider.label, html: draft, summary: writeBuildReport(design, false, false) }
+        return
+      }
       yield { type: 'preview_ready', html: draft, summary: writeBuildReport(design, false, false) }
       yield { type: 'agent', agent: 'review', status: 'running', detail: 'Preview ready. Checking CSS layout for up to 12 seconds.' }
       const review = await reviewStyles(selectedId, generated, messages.at(-1).content, prompt, unavailable, signal)

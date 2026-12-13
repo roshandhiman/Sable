@@ -8,6 +8,7 @@ dotenv.config({ path: path.join(__dirname, '../.env') })
 
 import express from 'express'
 import cors from 'cors'
+import { localModel, localModelId } from './modelProviders.js'
 import { generate, generateStream, modelList } from './ai.js'
 import { githubSession, githubLogin, githubCallback, githubLogout, githubUser, githubRepos, githubPush } from './github.js'
 import { getPublishedWork, publishWork } from './publish.js'
@@ -16,12 +17,31 @@ const app = express()
 app.use(cors())
 app.use(express.json({ limit: '2mb' }))
 
+const loopback = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '::ffff:127.0.0.1'])
+
+function allowsLocalModel(req) {
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') return false
+  if (process.env.SABLE_LOCAL_OLLAMA !== '1' && process.env.npm_lifecycle_event !== 'dev' && !process.execArgv.includes('--watch')) return false
+  if (!loopback.has(req.hostname) || !loopback.has(req.socket.remoteAddress)) return false
+  const origin = req.get('origin')
+  if (!origin) return true
+  try {
+    return loopback.has(new URL(origin).hostname)
+  } catch {
+    return false
+  }
+}
+
 const handleModels = (req, res) => {
-  res.json(modelList)
+  res.set('Cache-Control', 'no-store').json(allowsLocalModel(req) ? [...modelList, localModel] : modelList)
 }
 
 const handleGenerate = async (req, res) => {
   const { model, history, prompt } = req.body
+  if (model === localModelId && !allowsLocalModel(req)) {
+    return res.status(403).json({ error: 'Ollama is available only on the local development server.' })
+  }
+
   try {
     const result = await generate(model, history || [], prompt)
     res.json(result)
@@ -32,6 +52,10 @@ const handleGenerate = async (req, res) => {
 
 const handleGenerateStream = async (req, res) => {
   const { model, history, prompt, currentHtml } = req.body
+  if (model === localModelId && !allowsLocalModel(req)) {
+    return res.status(403).json({ error: 'Ollama is available only on the local development server.' })
+  }
+
   const controller = new AbortController()
   res.on('close', () => controller.abort())
 
