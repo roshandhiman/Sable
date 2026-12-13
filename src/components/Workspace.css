@@ -1686,6 +1686,27 @@
   gap: 12px;
 }
 
+.ws-share-modal {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.ws-share-qr {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 0;
+  color: #c7c8d0;
+  font-size: 12px;
+  text-align: center;
+}
+
+.ws-share-qr svg {
+  display: block;
+  border-radius: 8px;
+}
+
 .ws-modal__share-badge {
   display: flex;
   align-items: center;

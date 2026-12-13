@@ -8,8 +8,8 @@ dotenv.config({ path: path.join(__dirname, '../.env') })
 
 import express from 'express'
 import cors from 'cors'
-import { localModel, localModelId } from './modelProviders.js'
-import { generate, generateStream, modelList } from './ai.js'
+import { listModels, localModel, localModelId } from './modelProviders.js'
+import { generate, generateStream } from './ai.js'
 import { githubSession, githubLogin, githubCallback, githubLogout, githubUser, githubRepos, githubPush } from './github.js'
 import { getPublishedWork, publishWork } from './publish.js'
 
@@ -33,6 +33,7 @@ function allowsLocalModel(req) {
 }
 
 const handleModels = (req, res) => {
+  const modelList = listModels()
   res.set('Cache-Control', 'no-store').json(allowsLocalModel(req) ? [...modelList, localModel] : modelList)
 }
 

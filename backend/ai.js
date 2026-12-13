@@ -6,7 +6,7 @@ import { Script } from 'node:vm'
 import { fileURLToPath } from 'url'
 import dotenv from 'dotenv'
 import { researchWebsite, writeBuildReport } from './agents.js'
-import { localModelId, modelList, providerOrder, recordProviderFailure } from './modelProviders.js'
+import { localModelId, providerOrder, recordProviderFailure, sarvamModelId } from './modelProviders.js'
 import { applySiteKit, chooseEditKit, chooseSiteKit, describeSiteKit } from './site-kit/index.js'
 import { loadStarter } from './site-kit/starters/index.js'
 
@@ -708,7 +708,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
     return null
   }) : null
   signal?.throwIfAborted()
-  if (starter?.standard) {
+  if (starter?.standard && selectedId !== sarvamModelId) {
     yield* streamPreparedWebsite(starter, prompt, signal)
     return
   }
@@ -888,5 +888,3 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
 
   throw new Error(repairCandidate ? 'The draft still has a code error. Resume to retry the repair.' : checkpoint ? 'The models stopped before finishing. Resume to continue the saved draft.' : generationError || 'All providers failed')
 }
-
-export { modelList }

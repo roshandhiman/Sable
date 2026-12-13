@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, Download, ExternalLink, GitBranch, Globe, X } from 'lucide-react';
 import { ghFetch, projectSlug } from '../../lib/github';
 import { GithubPushForm } from '../GithubPush';
@@ -145,7 +146,7 @@ export function ShareModal({ title, html, onClose }) {
 
   return (
     <div className="ws-modal-backdrop" onClick={onClose}>
-      <div className="ws-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="ws-modal ws-share-modal" onClick={(e) => e.stopPropagation()}>
         <div className="ws-modal__header">
           <div>
             <h3>Share & Deploy</h3>
@@ -178,14 +179,18 @@ export function ShareModal({ title, html, onClose }) {
             </div>
           ) : (
             <div className="ws-modal__share-done">
-              <p className="ws-modal__muted">Live URL generated and copied to clipboard:</p>
+              <p className="ws-modal__muted">Live link ready</p>
               <div className="ws-modal__url-row">
-                <input value={link} readOnly onFocus={(e) => e.currentTarget.select()} />
+                <input aria-label="Live site URL" value={link} readOnly onFocus={(e) => e.currentTarget.select()} />
                 <button type="button" className="ws-secondary-btn" onClick={copyLink}>
                   {copied ? <Check size={14} /> : <Copy size={14} />}
                   <span>{copied ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
+              <figure className="ws-share-qr">
+                <QRCodeSVG value={link} size={160} marginSize={4} level="M" title="QR code for the published site" />
+                <figcaption>Scan to open the live site</figcaption>
+              </figure>
               <a className="ws-primary-btn ws-link-btn" href={link} target="_blank" rel="noreferrer">
                 Open Live Site <ExternalLink size={14} />
               </a>

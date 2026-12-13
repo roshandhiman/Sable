@@ -1,6 +1,8 @@
 const geminiHost = 'https://generativelanguage.googleapis.com/v1beta/models'
 const openRouter = 'https://openrouter.ai/api/v1/chat/completions'
 const groq = 'https://api.groq.com/openai/v1/chat/completions'
+const sarvam = 'https://api.sarvam.ai/v2/chat/completions'
+export const sarvamModelId = 'sarvam-deepseek'
 
 function providerError(status) {
   return Object.assign(new Error(`Provider returned HTTP ${status}.`), { status })
@@ -56,7 +58,7 @@ async function* sseDeltas(res, extract, finishReason, successReason) {
 }
 
 function openaiProvider(id, label, url, keyEnv, model, options = {}) {
-  const { maxTokens = 8192, reasoning } = options
+  const { maxTokens = 8192, reasoning, explicitOnly } = options
   const send = (messages, signal, budget, stream) => request(
     url,
     keyEnv ? { Authorization: `Bearer ${process.env[keyEnv]}` } : {},
@@ -68,6 +70,7 @@ function openaiProvider(id, label, url, keyEnv, model, options = {}) {
     id,
     label,
     keyEnv,
+    explicitOnly,
     async fn(messages, signal, budget = maxTokens) {
       const data = await (await send(messages, signal, budget, false)).json()
       return data.choices?.[0]?.message?.content || ''
@@ -144,6 +147,10 @@ function geminiProvider(id, label, model) {
 }
 
 const providers = [
+  openaiProvider(
+    sarvamModelId, 'DeepSeek V4.1 Flash (Sarvam)', sarvam, 'SARVAM_API_KEY',
+    'deepseekv4.1-flash-1017', { explicitOnly: true }
+  ),
   geminiProvider('gemini-hydrogen', 'Gemini 4 Hydrogen', 'gemini-4-hydrogen'),
   geminiProvider('gemini-flash', 'Gemini 3.8 Flash', 'gemini-3.8-flash'),
   openaiProvider(
@@ -171,17 +178,21 @@ const roleOrder = {
   review: planningOrder
 }
 
-export const modelList = [
-  { id: 'auto-free', label: 'Auto (Free)' },
-  ...providers.map(({ id, label }) => ({ id, label }))
-]
+export function listModels() {
+  return [
+    { id: 'auto-free', label: 'Auto (Free)' },
+    ...providers.filter(provider => !provider.explicitOnly || process.env[provider.keyEnv]?.trim())
+      .map(({ id, label }) => ({ id, label }))
+  ]
+}
 
 export function providerOrder(selectedId, role, unavailable) {
   if (selectedId === localModelId) return unavailable.has(localModelId) ? [] : [ollama]
   const preferred = [selectedId, ...roleOrder[role]]
   const ordered = [...new Set([...preferred, ...providersById.keys()])]
   return ordered.map(id => providersById.get(id)).filter(provider =>
-    provider && process.env[provider.keyEnv] && !unavailable.has(provider.id)
+    provider && process.env[provider.keyEnv]?.trim() && !unavailable.has(provider.id) &&
+    (!provider.explicitOnly || provider.id === selectedId)
   )
 }
 
