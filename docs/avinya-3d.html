@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AVINYA 5.0 • Code2Chill • Chitkara University</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --red: #ff3246;
+        --pad: 6vw;
+        scroll-behavior: smooth;
+      }
+      body {
+        background: #080709;
+        color: #f7f3eb;
+        font:
+          16px Arial,
+          sans-serif;
+        margin: 0;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      header,
+      footer,
+      nav,
+      .rail,
+      .line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 2vw;
+      }
+      header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        padding: 23px var(--pad);
+        z-index: 2;
+        background: linear-gradient(#080709f8, transparent);
+      }
+      strong {
+        font-size: 21px;
+        letter-spacing: -1px;
+      }
+      b,
+      i {
+        color: var(--red);
+      }
+      a,
+      button {
+        font: inherit;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+        background: none;
+        border: none;
+        padding: 0;
+      }
+      a:hover,
+      button:hover {
+        color: var(--red);
+      }
+      nav,
+      button {
+        font-size: 14px;
+      }
+      small,
+      .rail,
+      dt {
+        font: 12px/1.5 monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.13em;
+      }
+      section {
+        position: relative;
+        min-height: 100svh;
+        padding: 110px var(--pad);
+        display: flex;
+        align-items: center;
+      }
+      article {
+        width: 48%;
+        transition:
+          opacity 0.8s,
+          transform 1s;
+      }
+      .away {
+        opacity: 0;
+        transform: translateY(40px);
+      }
+      section:nth-child(even) {
+        justify-content: flex-end;
+      }
+      h1,
+      h2 {
+        font:
+          normal 10.7vw/0.85 "Times New Roman",
+          serif;
+        margin: 4vh 0;
+        letter-spacing: -0.075em;
+      }
+      h1 span {
+        background: linear-gradient(#fcfcff 18%, #858386 58%, #fff 83%);
+        background-clip: text;
+        color: transparent;
+      }
+      h1 i {
+        display: block;
+        font-size: 0.84em;
+        margin-left: 1.45em;
+        letter-spacing: -0.05em;
+      }
+      h2 {
+        font-size: 6.3vw;
+        line-height: 0.96;
+      }
+      p {
+        color: #c0bbbc;
+        max-width: 35ch;
+        font-size: clamp(17px, 1.5vw, 26px);
+        line-height: 1.45;
+      }
+      .hero p {
+        font:
+          clamp(21px, 2vw, 38px) Georgia,
+          serif;
+        color: #fff;
+      }
+      .rail {
+        position: absolute;
+        left: var(--pad);
+        right: var(--pad);
+        bottom: 28px;
+        border-top: 1px solid #ffffff38;
+        padding-top: 18px;
+      }
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 32px;
+        margin-top: 1rem;
+        background: #dc1027;
+        padding: 17px 24px;
+        border-radius: 40px;
+        font-weight: 600;
+        color: white;
+      }
+      .cta:hover {
+        color: #111;
+        background: white;
+      }
+      .line {
+        border-top: 1px solid #ffffff40;
+        padding: 15px 0;
+      }
+      dd {
+        font: clamp(32px, 4vw, 74px) Georgia;
+        margin: 0;
+      }
+      dt {
+        color: #ffa3a8;
+      }
+      footer {
+        position: relative;
+        padding: 25px var(--pad);
+        background: #090809;
+        border-top: 1px solid #333;
+      }
+      #track {
+        height: 2px;
+        background: var(--red);
+        position: fixed;
+        left: 0;
+        top: 0;
+        z-index: 3;
+        box-shadow: 0 0 14px red;
+      }
+      @media (max-width: 760px) {
+        nav {
+          display: none;
+        }
+        section {
+          padding: 46svh var(--pad) 80px;
+          align-items: flex-start;
+        }
+        article {
+          width: 100%;
+          text-shadow: 0 2px 6px black;
+        }
+        h1,
+        h2 {
+          margin: 2vh 0;
+        }
+        h1 {
+          font-size: 20.4vw;
+        }
+        h1 span {
+          text-shadow: none;
+        }
+        h1 i {
+          display: inline;
+          font-size: 0.6em;
+          margin-left: 0.15em;
+        }
+        h2 {
+          font-size: 13vw;
+        }
+        .rail,
+        small,
+        dt {
+          font-size: 10px;
+        }
+        .rail {
+          bottom: 16px;
+        }
+        .rail a {
+          display: none;
+        }
+        header {
+          padding-block: 16px;
+        }
+        footer {
+          font-size: 13px;
+        }
+        .cta {
+          text-shadow: none;
+        }
+        p {
+          margin: 12px 0;
+        }
+        .hero p {
+          font-size: 20px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        :root {
+          scroll-behavior: auto;
+        }
+        article {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas aria-hidden="true"></canvas>
+    <div id="track"></div>
+    <header>
+      <a href="#home"><strong>Code<b>2</b>Chill</strong></a>
+      <nav>
+        <a href="#show">Showcase</a><a href="#prizes">Prizes</a
+        ><a href="#visit">Visit</a>
+      </nav>
+      <button id="motion">Pause motion</button>
+    </header>
+    <main>
+      <section id="home" class="hero">
+        <article>
+          <small><b>✦</b> &nbsp;Chitkara University &nbsp; / &nbsp; 2026</small>
+          <h1><span>AVINYA</span> <i>5.0</i></h1>
+          <p>Annual Capstone Project Showcase</p>
+          <a class="cta" href="#visit">Plan your visit <span>↘</span></a>
+        </article>
+        <div class="rail">
+          <span>19 DEC 2026</span><span>10 AM – 4 PM IST</span
+          ><a href="#show">Scroll to explore ↓</a>
+        </div>
+      </section>
+      <section id="show">
+        <article>
+          <small><b>01</b> &nbsp; / &nbsp; The showcase</small>
+          <h2>Inside the<br /><i>projects.</i></h2>
+          <p>
+            Join us at AVINYA 5.0 to explore student capstone projects hosted by
+            Code2Chill, Chitkara University.
+          </p>
+          <p>
+            Meet the students behind each build. Ask them to show you the first
+            version, the problem they encountered and the fix that made it work.
+          </p>
+          <p>
+            <b>Eligibility</b><br />Each group selects its top team to present.
+          </p>
+        </article>
+      </section>
+      <section id="prizes">
+        <article>
+          <small><b>02</b> &nbsp; / &nbsp; Recognition</small>
+          <h2>₹22,000<br /><i>in prizes.</i></h2>
+          <dl>
+            <div class="line">
+              <dt>First place</dt>
+              <dd>₹10,000</dd>
+            </div>
+            <div class="line">
+              <dt>Second place</dt>
+              <dd>₹7,000</dd>
+            </div>
+            <div class="line">
+              <dt>Third place</dt>
+              <dd>₹5,000</dd>
+            </div>
+          </dl>
+        </article>
+      </section>
+      <section id="visit">
+        <article>
+          <small><b>03</b> &nbsp; / &nbsp; Saturday, 19 December 2026</small>
+          <h2>Einstein<br /><i>Hall.</i></h2>
+          <p>Galileo Block, Chitkara University</p>
+          <p>Hall access from 9 AM<br />Showcase from 10 AM to 4 PM IST</p>
+          <a
+            class="cta"
+            target="_blank"
+            rel="noopener"
+            href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=AVINYA%205.0%20%E2%80%94%20Code2Chill&dates=20261219T043000Z%2F20261219T103000Z&location=Einstein%20Hall%2C%20Galileo%20Block%2C%20Chitkara%20University"
+            >Add to calendar <span>↗</span></a
+          >
+        </article>
+      </section>
+    </main>
+    <footer>
+      <strong>AVINYA <i>5.0</i></strong
+      ><span>Code2Chill</span><a href="#home">Back to top ↑</a>
+    </footer>
+    <script>
+      const $ = (s) => document.querySelector(s);
+      const canvas = $("canvas"),
+        c = canvas.getContext("2d");
+      const { sin, cos, PI, min, max } = Math,
+        tau = 2 * PI;
+      let W,
+        H,
+        px = 0,
+        py = 0,
+        x = 0,
+        y = 0,
+        t = 0,
+        previous = 0,
+        progress = 0,
+        paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const sections = [...document.querySelectorAll("section")];
+      function resize() {
+        W = innerWidth;
+        H = innerHeight;
+        const d = min(devicePixelRatio, 1.6);
+        canvas.width = W * d;
+        canvas.height = H * d;
+        c.setTransform(d, 0, 0, d, 0, 0);
+        scrollState();
+      }
+      function scrollState() {
+        let n = 0;
+        while (n < 2 && scrollY >= sections[n + 1].offsetTop) n++;
+        progress =
+          n +
+          min(
+            1,
+            max(
+              0,
+              (scrollY - sections[n].offsetTop) /
+                (sections[n + 1].offsetTop - sections[n].offsetTop),
+            ),
+          );
+        $("#track").style.width =
+          (100 * scrollY) / max(1, document.documentElement.scrollHeight - H) +
+          "%";
+        if (paused) render();
+      }
+      function rotate([a, b, z], h, v, r) {
+        const u = a * cos(h) + z * sin(h),
+          w = z * cos(h) - a * sin(h),
+          j = b * cos(v) - w * sin(v);
+        return [
+          u * cos(r) - j * sin(r),
+          u * sin(r) + j * cos(r),
+          w * cos(v) + b * sin(v),
+        ];
+      }
+      // A closed trefoil centreline and two elliptical satellite paths in world space.
+      const mesh = Array.from({ length: 480 }, (_, i) => {
+        const a = (tau * i) / 480;
+        return [
+          (sin(a) + 2 * sin(2 * a)) * 0.29,
+          (cos(a) - 2 * cos(2 * a)) * 0.29,
+          -0.32 * sin(3 * a),
+        ];
+      });
+      const orbits = [0, 1].map((k) =>
+        Array.from({ length: 240 }, (_, i) => {
+          const a = (tau * i) / 240;
+          return rotate(
+            [1.22 * cos(a), 1.22 * sin(a), 0],
+            0,
+            1.33 + k * 0.26,
+            k ? 0.48 : -0.48,
+          );
+        }),
+      );
+      const stars = Array.from({ length: 145 }, (_, i) => [
+        Math.random(),
+        Math.random(),
+        Math.random(),
+        i,
+      ]);
+      function render() {
+        const mobile = W <= 760,
+          s = progress,
+          side = cos(PI * s);
+        const X = W * (mobile ? 0.5 : 0.5 + 0.235 * side),
+          Y = H * (mobile ? 0.255 : 0.5);
+        const size = mobile
+          ? min(W * 0.37, H * 0.174)
+          : min(W * 0.205, H * 0.335);
+        const R = size * (1 + 0.12 * sin(s * PI) ** 2);
+        c.clearRect(0, 0, W, H);
+        const haze = c.createRadialGradient(X, Y, 0, X, Y, 1.7 * R);
+        haze.addColorStop(0, "#75121c");
+        haze.addColorStop(0.52, "#300810");
+        haze.addColorStop(1, "rgba(22,0,7,0)");
+        c.fillStyle = haze;
+        c.fillRect(0, 0, W, H);
+        for (const [a, b, z, i] of stars) {
+          c.fillStyle = i % 4 ? "#ffe2e0" : "#ff243c";
+          c.globalAlpha = 0.35 + 0.25 * sin(i + t);
+          c.fillRect(
+            a * W + x * z * 19,
+            ((b + 3 - s * z * 0.14 - t * 0.003 * z) % 1) * H,
+            z * 2,
+            z * 2,
+          );
+        }
+        c.globalAlpha = 1;
+        function project(p) {
+          const scale = 4.7 / (4.7 - p[2]);
+          return [X + p[0] * R * scale, Y + p[1] * R * scale, p[2], scale];
+        }
+        const pts = mesh.map((p) =>
+          project(
+            rotate(
+              p,
+              0.28 + s * 2.2 + 0.28 * sin(t * 0.5) + x * 0.38,
+              0.12 + 0.38 * sin(t * 0.45) + s * 1.65 + y * 0.34,
+              t * 0.14 + s * 0.85,
+            ),
+          ),
+        );
+        const parts = [];
+        function path(points, k) {
+          points.forEach((p, i) => {
+            const q = points[(i + 1) % points.length];
+            parts.push({ p, q, i, k, z: (p[2] + q[2]) / 2 });
+          });
+        }
+        path(pts, 0);
+        orbits.forEach((loop, k) =>
+          path(
+            loop.map((p) =>
+              project(
+                rotate(
+                  p,
+                  0.21 * sin(t * 0.4 + k) + s * 0.8,
+                  0.1 * cos(t * 0.6),
+                  s + t * 0.06,
+                ),
+              ),
+            ),
+            k + 1,
+          ),
+        );
+        parts.sort((a, b) => a.z - b.z);
+        c.lineCap = "round";
+        for (const { p, q, i, k } of parts) {
+          if (k) {
+            const light = (1 + cos(t * 1.75 - (i * tau) / 240 + k * 3)) * 0.5;
+            c.lineWidth = (0.6 + light ** 8 * 2.7) * p[3];
+            c.strokeStyle =
+              k === 1
+                ? "rgba(255,26,50," + (0.38 + 0.62 * light) + ")"
+                : "rgba(255,222,222," + (0.19 + 0.43 * light) + ")";
+            c.beginPath();
+            c.moveTo(p[0], p[1]);
+            c.lineTo(q[0], q[1]);
+            c.stroke();
+            if (light > 0.9997) {
+              const g = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], 21);
+              g.addColorStop(0, "white");
+              g.addColorStop(0.18, "#ff212e");
+              g.addColorStop(1, "#ff000000");
+              c.fillStyle = g;
+              c.fillRect(p[0] - 21, p[1] - 21, 42, 42);
+            }
+            continue;
+          }
+          const angle = Math.atan2(q[1] - p[1], q[0] - p[0]);
+          const radius = R * 0.166 * p[3] * (1 + 0.14 * sin(i * 0.03927 + t));
+          const dx = radius * sin(angle),
+            dy = -radius * cos(angle);
+          const g = c.createLinearGradient(
+            p[0] - dx,
+            p[1] - dy,
+            p[0] + dx,
+            p[1] + dy,
+          );
+          const shine = 0.45 + 0.12 * sin(angle * 2 + t * 0.6);
+          for (const [u, col] of [
+            [0, "#ff3546"],
+            [0.052, "#8e0a15"],
+            [0.14, "#1d1216"],
+            [shine - 0.12, "#49474a"],
+            [shine, "#fffaf3"],
+            [shine + 0.1, "#acaaac"],
+            [0.73, "#28262a"],
+            [0.87, "#09080a"],
+            [0.96, "#d3c9c5"],
+            [1, "#322f35"],
+          ])
+            g.addColorStop(u, col);
+          c.fillStyle = g;
+          c.beginPath();
+          c.ellipse(
+            p[0],
+            p[1],
+            radius * (0.24 + min(0.75, Math.abs(q[2] - p[2]) * 32)),
+            radius,
+            angle,
+            0,
+            tau,
+          );
+          c.fill();
+          if (i % 4 === 0) {
+            c.strokeStyle = "#10090c66";
+            c.lineWidth = 0.85;
+            c.stroke();
+          }
+        }
+      }
+      function tick(now) {
+        if (!paused && now - previous > 30) {
+          t += min(0.05, (now - previous) / 1000);
+          previous = now;
+          x += (px - x) * 0.09;
+          y += (py - y) * 0.09;
+          render();
+        }
+        requestAnimationFrame(tick);
+      }
+      addEventListener("pointermove", (e) => {
+        px = (e.clientX / W) * 2 - 1;
+        py = (e.clientY / H) * 2 - 1;
+      });
+      addEventListener("resize", resize);
+      addEventListener("scroll", scrollState, { passive: true });
+      function motion() {
+        $("#motion").textContent = paused ? "Play motion" : "Pause motion";
+        document.documentElement.style.scrollBehavior = paused
+          ? "auto"
+          : "smooth";
+        document
+          .querySelectorAll("article")
+          .forEach((el) => (el.style.transitionDuration = paused ? "0s" : ""));
+      }
+      $("#motion").onclick = () => {
+        paused = !paused;
+        motion();
+      };
+      document.querySelectorAll('a[href^="#"]').forEach(
+        (a) =>
+          (a.onclick = (e) => {
+            e.preventDefault();
+            $(a.getAttribute("href")).scrollIntoView();
+          }),
+      );
+      const watch = new IntersectionObserver(
+        (entries) =>
+          entries.forEach((entry) =>
+            entry.target.classList.toggle("away", !entry.isIntersecting),
+          ),
+        { threshold: 0 },
+      );
+      document.querySelectorAll("article").forEach((el) => watch.observe(el));
+      resize();
+      motion();
+      render();
+      requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>
