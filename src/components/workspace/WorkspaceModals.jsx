@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { shareLink } from '../../lib/shareLinks';
 import { QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, Download, ExternalLink, GitBranch, Globe, X } from 'lucide-react';
-import { ghFetch, projectSlug } from '../../lib/github';
+import { projectSlug } from '../../lib/github';
 import { GithubPushForm } from '../GithubPush';
 
 export function ExportModal({ title, html, design, onClose }) {
@@ -111,26 +112,32 @@ export function ExportModal({ title, html, design, onClose }) {
   );
 }
 
-export function ShareModal({ title, html, onClose }) {
+export function ShareModal({ title, html, owner, projectId, onClose }) {
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [retry, setRetry] = useState(0);
   const [error, setError] = useState('');
   const [link, setLink] = useState('');
   const [copied, setCopied] = useState(false);
 
+
+  useEffect(() => {
+    let active = true;
+    shareLink({ html, title, owner, projectId })
+      .then(url => { if (active) setLink(url); })
+      .catch(err => { if (active) setError(err.message); })
+      .finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
+  }, [html, title, owner, projectId, retry]);
+
   const handlePublish = async () => {
-    if (!html || busy) return;
+    if (!html || busy || checking) return;
     setBusy(true);
     setError('');
     try {
-      const data = await ghFetch('/publish', {
-        method: 'POST',
-        body: JSON.stringify({ title: title || 'Sable Project', html }),
-      });
-      if (typeof data.url !== 'string' || !data.url.startsWith('https://')) {
-        throw new Error('Publishing did not return a public link.');
-      }
-      setLink(data.url);
-      navigator.clipboard?.writeText(data.url).catch(() => {});
+      const url = await shareLink({ html, title, owner, projectId }, true);
+      setLink(url);
+      navigator.clipboard?.writeText(url).catch(() => {});
     } catch (err) {
       setError(err.message || 'Could not publish project');
     } finally {
@@ -152,7 +159,7 @@ export function ShareModal({ title, html, onClose }) {
         <div className="ws-modal__header">
           <div>
             <h3>Share & Deploy</h3>
-            <p>Publish live on Sable and get a shareable URL</p>
+            <p>{link ? 'Saved link for this version' : 'Share your website with a public link and QR code'}</p>
           </div>
           <button type="button" className="ws-icon-btn" onClick={onClose} aria-label="Close">
             <X size={16} />
@@ -160,7 +167,9 @@ export function ShareModal({ title, html, onClose }) {
         </div>
 
         <div className="ws-modal__section">
-          {!link ? (
+          {checking ? (
+            <p className="ws-modal__muted" role="status">Checking saved links…</p>
+          ) : !link ? (
             <div className="ws-modal__share-init">
               <div className="ws-modal__share-badge">
                 <Globe size={20} />
@@ -169,7 +178,14 @@ export function ShareModal({ title, html, onClose }) {
                   <span>Publishes your generated HTML so anyone can open and test it.</span>
                 </div>
               </div>
-              {error && <p className="ws-modal__error">{error}</p>}
+              {error && <>
+                <p className="ws-modal__error">{error}</p>
+                <button type="button" className="ws-secondary-btn" onClick={() => {
+                  setChecking(true);
+                  setError('');
+                  setRetry(value => value + 1);
+                }}>Check saved link again</button>
+              </>}
               <button
                 type="button"
                 className="ws-primary-btn"
