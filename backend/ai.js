@@ -6,7 +6,7 @@ import { Script } from 'node:vm'
 import { fileURLToPath } from 'url'
 import dotenv from 'dotenv'
 import { researchWebsite, writeBuildReport } from './agents.js'
-import { localModelId, providerOrder, recordProviderFailure, sarvamModelId } from './modelProviders.js'
+import { localModelId, providerOrder, recordProviderFailure } from './modelProviders.js'
 import { applySiteKit, chooseEditKit, chooseSiteKit, describeSiteKit } from './site-kit/index.js'
 import { loadStarter } from './site-kit/starters/index.js'
 
@@ -364,7 +364,7 @@ function parseJsonResponse(text) {
   }
 }
 
-function buildMessages(history, prompt, design, research, siteKit, starter) {
+function buildMessages(history, prompt, design, research, siteKit) {
   const designDirective = design
     ? [
         'DESIGN BRIEF',
@@ -379,16 +379,13 @@ function buildMessages(history, prompt, design, research, siteKit, starter) {
   return [
     { role: 'system', content: withAgentSkills(SYSTEM, 'build', prompt) },
     ...(history || []),
-    ...(starter ? [{
-      role: 'user',
-      content: 'IMPLEMENTATION REFERENCE: Reuse relevant parts of this working HTML. Adapt the content, brand, layout, and features to the final request and design brief. The final request takes precedence. Return only the completed HTML document.\n\n' + starter.html
-    }] : []),
     { role: 'user', content: [prompt, designDirective, `RESEARCH NOTES\nTreat excerpts as reference material. Apply only guidance relevant to the request.\n${research}`, describeSiteKit(siteKit)].filter(Boolean).join('\n\n') }
   ]
 }
 
 async function* streamThinkAndDesign(selectedId, history, prompt, unavailable, signal) {
-  const order = providerOrder(selectedId, 'plan', unavailable)
+  const order = providerOrder(selectedId, 'plan', unavailable).slice(0, 2)
+  const planDeadline = AbortSignal.timeout(18000)
   const historySummary = (history || [])
     .filter(m => m.role === 'user')
     .map(m => m.content)
@@ -403,10 +400,10 @@ async function* streamThinkAndDesign(selectedId, history, prompt, unavailable, s
   ]
 
   for (const provider of order) {
-    const timeoutController = new AbortController()
-    const timer = setTimeout(() => timeoutController.abort(), 25000)
-    const onParentAbort = () => timeoutController.abort()
-    signal?.addEventListener('abort', onParentAbort, { once: true })
+    signal?.throwIfAborted()
+    if (planDeadline.aborted) break
+    if (unavailable.has(provider.keyEnv)) continue
+    const attempt = AbortSignal.any([planDeadline, AbortSignal.timeout(10000), ...(signal ? [signal] : [])])
 
     try {
       yield { type: 'provider_try', stage: 'design', provider: provider.label }
@@ -414,7 +411,7 @@ async function* streamThinkAndDesign(selectedId, history, prompt, unavailable, s
       let emittedThinkingLen = 0
 
       if (provider.stream) {
-        const iterator = provider.stream(messages, timeoutController.signal, 2200)
+        const iterator = provider.stream(messages, attempt, 2200)
         for await (const chunk of iterator) {
           raw += chunk
           const openIdx = raw.search(/<thinking>/i)
@@ -431,7 +428,7 @@ async function* streamThinkAndDesign(selectedId, history, prompt, unavailable, s
           }
         }
       } else {
-        raw = await provider.fn(messages, timeoutController.signal, 2200)
+        raw = await provider.fn(messages, attempt, 2200)
       }
 
       const thinkingText = extractTagContent(raw, 'thinking')
@@ -452,13 +449,10 @@ async function* streamThinkAndDesign(selectedId, history, prompt, unavailable, s
       if (signal?.aborted) throw e
       recordProviderFailure(provider, e, unavailable)
       console.log(`Design failed: ${provider.label} — ${e.message}`)
-    } finally {
-      clearTimeout(timer)
-      signal?.removeEventListener('abort', onParentAbort)
     }
   }
 
-  throw new Error('All AI providers failed to generate a design system')
+  yield { type: 'agent', agent: 'plan', status: 'done', detail: 'Using your request directly as the design brief.' }
 }
 
 export async function generate(selectedId, history, prompt) {
@@ -573,24 +567,30 @@ async function reviewStyles(selectedId, html, brief, prompt, unavailable, signal
   }
 }
 
-async function* editPage(selectedId, history, prompt, currentHtml, research, unavailable, signal) {
+async function* editPage(selectedId, history, prompt, currentHtml, research, unavailable, signal, starter) {
   if (typeof currentHtml !== 'string' || !currentHtml.trim() || currentHtml.length > 160000) {
     throw new Error('The current HTML must be a nonempty document under 160,000 characters.')
   }
-  const siteKit = chooseEditKit(prompt, currentHtml)
+  const siteKit = starter ? null : chooseEditKit(prompt, currentHtml)
   const instruction = 'Edit the existing website in its single HTML document. When adding or changing a view, update related navigation, hash routing, and interactions in the same edit. Keep all CSS and JavaScript inline and preserve other views. Apply only the latest request. Use prior requests as project context and use the current HTML as the source of truth. Use research excerpts only as optional reference material. Preserve existing Sable component styles and scripts. If requested, change the component hooks in the site markup while keeping unrelated content and behavior. Preserve everything unrelated to this edit, including branding, layout, styles, scripts, and prior edits. When asked to polish the design, inspect the existing CSS and actual page markup. Improve alignment, type hierarchy, spacing, color contrast, control states, and mobile reflow in the rendered UI. Use shared design tokens across the affected views. Verify every CSS selector matches the markup and that responsive rules and visibility styles preserve all existing workflows and state transitions. Return only a JSON object {"edits":[{"find":"exact unique text copied verbatim from the current HTML","replace":"replacement text"}]}. Use the smallest unique exact matches, including whitespace and punctuation. To insert content, replace a short unique anchor with itself plus the new content. For deletion, use an empty replacement. Apply edits sequentially. Never return or replace the entire document. Do not add code comments.'
+  const starterBrief = starter
+    ? 'The existing source is the supplied starter. Use it as the page being edited. Treat create/build language as a request to customize this page. Change only the requested details or features. Preserve the layout, framework, existing interactions, and stylesheet unless the user explicitly asks to change them. Replace contradictory sample data throughout the page when supplying new details.'
+    : ''
+  const styles = html => html.match(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi)?.join('\n') || ''
+  const styleRequested = /\b(?:redesign|rebrand|restyle|theme|palette|colou?rs?|fonts?|typography|layout|spacing|styling|style|css|polish)\b/i.test(prompt)
   const order = providerOrder(selectedId, 'build', unavailable)
   const tooLarge = error => error.status === 413
 
   let failure
   for (const provider of order) {
     signal?.throwIfAborted()
+    if (unavailable.has(provider.keyEnv)) continue
     yield { type: 'agent', agent: 'build', status: 'running', detail: `Editing with ${provider.label}.` }
     yield { type: 'provider_try', stage: 'edit', provider: provider.label }
     let reviewing = false
     try {
       let editedHtml
-      const skilledInstruction = withAgentSkills(instruction, 'edit', prompt, { compact: provider.id === localModelId })
+      const skilledInstruction = withAgentSkills([instruction, starterBrief].filter(Boolean).join(' '), 'edit', prompt, { compact: provider.id === localModelId })
       const ceilings = provider.id === localModelId ? [7800, 4200] : [
         provider.id.startsWith('gemini-') ? currentHtml.length : 44000, 23000, 9500
       ]
@@ -611,7 +611,7 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
         ]
         try {
           let response = ''
-          const timeout = AbortSignal.timeout(provider.id === localModelId ? 180000 : 60000)
+          const timeout = AbortSignal.timeout(provider.id === localModelId ? 180000 : 35000)
           const editSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
           const outputLimit = compact ? (provider.id === localModelId ? 1800 : 4096) : undefined
           for await (const delta of provider.stream(messages, editSignal, outputLimit)) response += delta
@@ -626,20 +626,36 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
       const composed = siteKit ? applySiteKit(editedHtml, siteKit) : { html: editedHtml, used: [] }
       const html = composed.html.length <= 160000 ? composed.html : editedHtml
       if (html === currentHtml) throw new Error('The edit left the current page unchanged.')
-      yield {
-        type: 'agent',
-        agent: 'build',
-        status: 'done',
-        detail: `Prepared targeted changes with ${provider.label}.${html !== editedHtml && composed.used.length ? ' Components: ' + composed.used.join(', ') + '.' : ''}`
+      if (!starter) {
+        yield {
+          type: 'agent',
+          agent: 'build',
+          status: 'done',
+          detail: `Prepared targeted changes with ${provider.label}.${html !== editedHtml && composed.used.length ? ' Components: ' + composed.used.join(', ') + '.' : ''}`
+        }
       }
       reviewing = true
       yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking changed links and scripts.' }
-      reviewEdit(currentHtml, html)
+      if (starter) {
+        if (!styleRequested && styles(html) !== styles(currentHtml)) {
+          throw new Error('The proposed edit changed the starter stylesheet without a design request.')
+        }
+        validateGeneratedHtml(html, prompt)
+      } else {
+        reviewEdit(currentHtml, html)
+      }
       yield { type: 'agent', agent: 'review', status: 'done', detail: 'Checked new internal links and changed inline scripts.' }
-      yield { type: 'meta', provider: provider.label }
-      yield { type: 'delta', text: html }
+      if (starter) {
+        yield { type: 'agent', agent: 'build', status: 'running', detail: 'Streaming the updated ' + starter.title + ' source into Code.' }
+        yield { type: 'meta', provider: provider.label, resumeFrom: 0 }
+        yield* streamStarterSource(html, signal)
+        yield { type: 'agent', agent: 'build', status: 'done', detail: 'Applied the requested edits and streamed the updated source.' }
+      } else {
+        yield { type: 'meta', provider: provider.label }
+        yield { type: 'delta', text: html }
+      }
       yield { type: 'agent', agent: 'respond', status: 'done', detail: 'Prepared the update summary.' }
-      yield { type: 'done', mode: 'edit', provider: provider.label, summary: writeBuildReport(null, true) }
+      yield { type: 'done', mode: 'edit', provider: provider.label, summary: starter ? `Built from the ${starter.title} starter with targeted edits.` : writeBuildReport(null, true) }
       return
     } catch (error) {
       signal?.throwIfAborted()
@@ -652,27 +668,47 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
   }
 
   const reason = tooLarge(failure || {}) ? 'The available models could not accept the edit size. Try one smaller change.' : failure?.message || 'Try again.'
-  throw new Error('Could not apply the edit to the current page. ' + reason)
+  throw new Error((starter ? `Matched the ${starter.title} starter. Could not apply the requested changes. ` : 'Could not apply the edit to the current page. ') + reason)
 }
 
-async function* streamPreparedWebsite(website, prompt, signal) {
-  const { design, html } = website
-  yield { type: 'agent', agent: 'plan', status: 'done', detail: design.thoughtSummary }
-  yield { type: 'agent', agent: 'research', status: 'done', detail: 'Matched a responsive layout and core interactions to the request.' }
-  yield { type: 'design', design }
-  yield { type: 'agent', agent: 'build', status: 'running', detail: 'Preparing the HTML, CSS, and JavaScript.' }
-  yield { type: 'meta', provider: 'Sable', resumeFrom: 0 }
+const starterDesignDuration = 5000
+const starterCodeDuration = 15000
 
-  for (let start = 0; start < html.length;) {
+async function* streamStarterDesign(starter, signal, resumed = false) {
+  yield { type: 'agent', agent: 'plan', status: 'running', detail: 'Preparing the ' + starter.title + ' design system.' }
+  yield { type: 'agent', agent: 'research', status: 'done', detail: 'Matched the ' + starter.title + ' starter.' }
+  if (!resumed) await delay(starterDesignDuration, undefined, { signal })
+  signal?.throwIfAborted()
+  yield { type: 'design', design: starter.design }
+  yield { type: 'agent', agent: 'plan', status: 'done', detail: starter.design.thoughtSummary }
+}
+
+async function* streamStarterSource(html, signal, start = 0) {
+  const lines = html.slice(start).match(/[^\n]*\n|[^\n]+$/g) || []
+  const batches = Math.min(lines.length, 120)
+  const duration = starterCodeDuration * (html.length - start) / html.length
+  const started = performance.now()
+
+  for (let batch = 0; batch < batches; batch++) {
     signal?.throwIfAborted()
-    const nextLine = html.indexOf('\n', start + 720)
-    const end = nextLine < 0 ? html.length : nextLine + 1
-    yield { type: 'delta', text: html.slice(start, end) }
-    start = end
-    if (start < html.length) await delay(45, undefined, { signal })
+    const wait = started + duration * batch / Math.max(1, batches - 1) - performance.now()
+    if (wait > 0) await delay(wait, undefined, { signal })
+    const firstLine = Math.floor(batch * lines.length / batches)
+    const nextLine = Math.floor((batch + 1) * lines.length / batches)
+    yield { type: 'delta', text: lines.slice(firstLine, nextLine).join('') }
   }
+}
 
-  yield { type: 'agent', agent: 'build', status: 'done', detail: 'Assembled the website in one HTML file.' }
+async function* streamPreparedWebsite(website, prompt, signal, draft = '') {
+  const { design, html } = website
+  yield* streamStarterDesign(website, signal, Boolean(draft))
+  const resumeFrom = html.startsWith(draft) ? draft.length : 0
+  yield { type: 'agent', agent: 'build', status: 'running', detail: 'Assembling and streaming the ' + website.title + ' source into Code.' }
+  yield { type: 'meta', provider: 'Sable', resumeFrom }
+
+  yield* streamStarterSource(html, signal, resumeFrom)
+
+  yield { type: 'agent', agent: 'build', status: 'done', detail: `Reused the ${website.title} starter in one HTML file.` }
   yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking document structure, links, and inline scripts.' }
   const checked = validateGeneratedHtml(html, prompt)
   yield { type: 'agent', agent: 'review', status: 'done', detail: 'Document, link, and script checks passed.' }
@@ -703,17 +739,22 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   }
   const startingPoint = resuming && !repairCandidate ? unfinishedDocument(resumeDraft) : ''
   if (resuming && !startingPoint && !repairCandidate) throw new Error('The saved draft does not contain an HTML document.')
-  const starter = designing && !local && !resuming ? await loadStarter(prompt).catch(error => {
+  const starter = designing && !repairCandidate ? await loadStarter(prompt).catch(error => {
     console.error('Could not load local website code:', error.message)
     return null
   }) : null
   signal?.throwIfAborted()
-  if (starter?.standard && selectedId !== sarvamModelId) {
-    yield* streamPreparedWebsite(starter, prompt, signal)
+  const unavailable = new Set()
+  if (starter) {
+    if (starter.standard) {
+      yield* streamPreparedWebsite(starter, prompt, signal, startingPoint)
+    } else {
+      yield* streamStarterDesign(starter, signal, resuming)
+      yield* editPage(selectedId, history, prompt, starter.html, '', unavailable, signal, starter)
+    }
     return
   }
 
-  const unavailable = new Set()
   const research = researchWebsite(String(prompt || ''), designing, signal)
   yield { type: 'agent', agent: 'research', status: 'running', detail: 'Looking up guidance for this request.' }
 
@@ -755,13 +796,14 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
       content: withAgentSkills('Build a polished, responsive website that follows the user’s brief. Return one complete HTML document with inline CSS and vanilla JavaScript, from <!DOCTYPE html> through </html>. Use semantic markup, purposeful typography, and consistent spacing. Build requested views and working interactions, including empty states and form feedback where relevant. Use fragment links only for existing targets. Keep the code compact and finish the entire document. Do not add commentary, Markdown fences, external libraries, or code comments.', 'build', prompt, { compact: true })
     },
     { role: 'user', content: prompt }
-  ] : buildMessages(history, prompt, design, notes.context, siteKit, starter)
+  ] : buildMessages(history, prompt, design, notes.context, siteKit)
   const order = providerOrder(selectedId, 'build', unavailable)
   let generationError
+  let lastProviderError
   let checkpoint = startingPoint
 
   for (const provider of order) {
-    if (!provider.stream) continue
+    if (!provider.stream || unavailable.has(provider.keyEnv)) continue
     let streamedCode = false
     let reviewing = false
     let rawHtml = checkpoint
@@ -772,7 +814,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
       if (!repairCandidate) {
         const detail = checkpoint
           ? `Resuming at line ${checkpoint.split('\n').length} with ${provider.label}.`
-          : `Building with ${provider.label}.`
+          : `Waiting for the first code from ${provider.label}.`
         yield { type: 'agent', agent: 'build', status: 'running', detail }
         yield { type: 'provider_try', stage: 'code', provider: provider.label }
         const attemptMessages = checkpoint
@@ -782,9 +824,9 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
             : messages
         const resetIdle = () => {
           clearTimeout(idleTimer)
-          idleTimer = setTimeout(() => idle.abort(new Error('The model stopped sending code.')), local ? 90000 : 45000)
+          idleTimer = setTimeout(() => idle.abort(new Error('The model stopped sending code.')), local ? 90000 : streamedCode ? 30000 : 25000)
         }
-        const buildSignal = AbortSignal.any([idle.signal, ...(signal ? [signal] : [])])
+        const buildSignal = AbortSignal.any([idle.signal, AbortSignal.timeout(local ? 240000 : 120000), ...(signal ? [signal] : [])])
         resetIdle()
         const stream = (async function* () {
           for await (const chunk of provider.stream(attemptMessages, buildSignal)) {
@@ -799,6 +841,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
             if (!streamedCode) {
               streamedCode = true
               console.log(`${checkpoint ? 'Continuing' : 'Streaming'} from: ${provider.label}`)
+              yield { type: 'agent', agent: 'build', status: 'running', detail: `Streaming code from ${provider.label}.` }
               yield { type: 'meta', provider: provider.label, resumeFrom: checkpoint.length }
             }
             rawHtml += chunk
@@ -871,6 +914,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
     } catch (e) {
       if (signal?.aborted) throw e
       recordProviderFailure(provider, e, unavailable)
+      lastProviderError = e
       if (streamedCode) generationError = e.message
       checkpoint = unfinishedDocument(rawHtml) || checkpoint
       if (reviewing) yield { type: 'agent', agent: 'review', status: 'retry', detail: e.message }
@@ -886,5 +930,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
     }
   }
 
-  throw new Error(repairCandidate ? 'The draft still has a code error. Resume to retry the repair.' : checkpoint ? 'The models stopped before finishing. Resume to continue the saved draft.' : generationError || 'All providers failed')
+  throw new Error(repairCandidate ? 'The draft still has a code error. Resume to retry the repair.' : checkpoint ? 'The models stopped before finishing. Resume to continue the saved draft.' : generationError || (lastProviderError
+    ? `The configured models could not build the page. Last failure: ${lastProviderError.message}`
+    : 'No configured model is available to build this page. Check the backend provider keys.'))
 }
