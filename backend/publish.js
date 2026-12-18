@@ -57,6 +57,48 @@ const toSlug = (value) => String(value || 'project')
   .replace(/^-+|-+$/g, '')
   .slice(0, 42) || 'project'
 
+// Legacy deployments have no project ID. Match exact source, never just a title.
+const contentId = html => crypto.createHash('sha256').update(html).digest('hex')
+const publicLink = slug => ({ slug, url: new URL('/deployed/' + slug, publicOrigin()).href })
+let recentIndex
+let recentUntil = 0
+
+function indexPublicPages(rows) {
+  const links = new Map()
+  for (const { slug, html } of rows) {
+    if (publishedSlug.test(slug) && html) links.set(contentId(html), slug)
+  }
+  return links
+}
+
+async function findPublished(digest, title) {
+  // Cache hashes only. Keep the oldest matching link so printed QRs stay consistent.
+  if (!recentIndex || Date.now() >= recentUntil) {
+    recentUntil = Date.now() + 60000
+    recentIndex = request('published_works?select=slug,html&order=created_at.desc&limit=32')
+      .then(rows => ({ links: indexPublicPages(rows), full: rows.length === 32 }))
+      .catch(error => { recentIndex = undefined; throw error })
+  }
+  const { links, full } = await recentIndex
+  if (links.has(digest) || !full) return links.get(digest)
+  const prefix = toSlug(title)
+  const rows = await request('published_works?select=slug,html&slug=like.' + prefix + '-*&order=created_at.desc&limit=32')
+  return indexPublicPages(rows).get(digest)
+}
+
+export async function lookupPublishedWork(req, res) {
+  const { digest, title } = req.body || {}
+  if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) {
+    return res.status(400).json({ error: 'Invalid version identifier.' })
+  }
+  try {
+    const slug = await findPublished(digest, title)
+    res.json(slug ? publicLink(slug) : { url: null })
+  } catch {
+    res.status(503).json({ error: 'Could not check saved links. Try again.' })
+  }
+}
+
 export const publishWork = async (req, res) => {
   const { title, html } = req.body || {}
   if (!html) return res.status(400).json({ error: 'Nothing to publish' })
