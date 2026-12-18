@@ -1,0 +1,52 @@
+Create a mobile wedding invitation for Mira and Dev with music and RSVP.
+
+Invitation
+Use Mira and Dev as the couple’s names.
+Title the page Mira & Dev.
+Use Come celebrate with us as the short invitation.
+Event date: Sunday, 7 March 2027.
+Ceremony time: 4:30 PM.
+Dinner time: 7:00 PM.
+Venue name: The Courtyard.
+Identify the venue and details as a sample invitation.
+Use a gentle, welcoming tone and very little body text.
+Make the page feel like opening a small printed card.
+
+Layout and visual style
+Design for a single mobile column first.
+Use warm cream, blush pink, and light lilac.
+Use bold dark outlines and gentle offset shadows.
+Set the couple’s names in large expressive serif type.
+Keep the date and time visually easy to scan.
+Use small clock and location marks beside the ceremony information.
+Add a link to the schedule and another to RSVP.
+Keep floral decoration minimal so the invitation stays readable.
+Use comfortable, thumb-sized buttons.
+Keep the Play music button accessible at the top.
+
+Music and RSVP
+Compose a soft original instrumental loop.
+Use a gentle melody with a low accompaniment.
+Start the audio only after the guest taps Play music.
+Allow the guest to mute it without losing their place.
+Include a name input in the RSVP form.
+Offer Joyfully accepts and Regretfully declines.
+Require a name before saving.
+Show the saved name and choice inline.
+Save the response on this device when browser storage is available.
+Keep the response usable when storage is blocked.
+Explain that there is no email or server submission.
+Avoid inventing a guest list, address, gift registry, or payment details.
+
+Implementation and checks
+Deliver a complete self-contained HTML document.
+Put styling and interaction logic in the same file.
+Use readable, complete source lines.
+Use semantic headings and landmarks.
+Keep controls keyboard accessible.
+Use responsive layouts without horizontal page scrolling.
+Use visible focus styles and comfortably sized touch targets.
+Respect reduced-motion preferences for decorative animation.
+Wire every visible action to a working interaction.
+Keep all sample or device-local actions accurately described.
+Open Preview after the complete source has been processed.

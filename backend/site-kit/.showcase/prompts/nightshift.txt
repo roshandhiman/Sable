@@ -1,0 +1,53 @@
+Create a dark Nightshift clothing store with product filters, sizes, and shopping bag.
+
+Brand and storefront
+Use Nightshift as the clothing brand.
+Use dark charcoal, muted olive, and pale lime accents.
+Give product photography room to breathe.
+Use Get dressed. Go outside. as the hero line.
+Use a main CTA that jumps to the collection.
+Keep the shopping bag accessible from the header.
+Use a responsive catalog with prices visible on every card.
+Keep the design readable and compact on mobile.
+
+Collection
+Show the Field Jacket in olive.
+Field Jacket price: $118 USD.
+Field Jacket sizes: S, M, L, XL.
+Show the Daily Cotton Tee in natural.
+Daily Cotton Tee price: $32 USD.
+Daily Cotton Tee sizes: XS, S, M, L, XL.
+Show Straight Denim in indigo.
+Straight Denim price: $86 USD.
+Straight Denim sizes: 28, 30, 32, 34, 36.
+Use categories Outerwear, Tops, and Bottoms.
+Offer an All filter.
+Include search across the collection.
+Show the result count and a useful empty state.
+
+Shopping flow
+Open a product detail panel when a product is selected.
+Present the item price and available sizes.
+Require a size before adding an item to the bag.
+Show the bag count in the header and a subtotal in the bag.
+Allow quantity changes and item removal.
+Keep separate bag entries for different sizes.
+Save the bag locally when possible.
+Use an accessible close action on product and bag dialogs.
+Provide a clearly marked demo checkout.
+Collect no card details and process no real payments.
+Show confirmation after the demo checkout.
+Use USD consistently in product details, bag, and checkout.
+
+Implementation and checks
+Deliver a complete self-contained HTML document.
+Put styling and interaction logic in the same file.
+Use readable, complete source lines.
+Use semantic headings and landmarks.
+Keep controls keyboard accessible.
+Use responsive layouts without horizontal page scrolling.
+Use visible focus styles and comfortably sized touch targets.
+Respect reduced-motion preferences for decorative animation.
+Wire every visible action to a working interaction.
+Keep all sample or device-local actions accurately described.
+Open Preview after the complete source has been processed.

@@ -1,0 +1,55 @@
+Build the AVINYA 5.0 showcase website with event details, venue, eligibility, and prizes.
+
+Event facts
+Use AVINYA 5.0 as the event name.
+Use Annual Capstone Project Showcase as the subtitle.
+Credit Code2Chill as the organizer.
+Show Chitkara University as the institution.
+Date: Saturday, 19 December 2026.
+Showcase hours: 10:00 AM to 4:00 PM IST.
+Venue: Einstein Hall, Galileo Block, Chitkara University.
+Show the venue booking separately as 9:00 AM to 4:00 PM IST.
+Eligibility: One best team from each group will be selected.
+First prize: ₹10,000.
+Second prize: ₹7,000.
+Third prize: ₹5,000.
+
+Page and design
+Use the poster’s black, crimson, and metallic silver palette.
+Give the event name a large silver serif wordmark.
+Use a narrow crimson accent line and a subtle red orbital accent.
+Make the hero readable at phone and desktop sizes.
+Explain that selected student teams present and demonstrate their capstone projects.
+Add a prominent Plan your visit button that jumps to Event details.
+Keep organizer and university names in the header.
+Add working navigation links for Event details and Prizes.
+Group date, showcase hours, and venue into separate cards.
+Show first, second, and third prizes in three clear cards.
+Label every amount in Indian rupees.
+Use an expandable Participation section for eligibility.
+Use another expandable row to explain who organizes the event.
+Keep the main eligibility statement easy to find.
+
+Calendar and factual accuracy
+Add a working Add to Google Calendar link.
+Set the calendar entry to the showcase hours, 10:00 AM to 4:00 PM IST.
+Set its location to Einstein Hall, Galileo Block, Chitkara University.
+Keep the 9:00 AM venue window separate from the public start time.
+Use the supplied venue in place of the earlier poster’s TBA.
+Do not invent speakers, judges, registration links, ticket prices, or attendance numbers.
+Do not invent judging criteria or additional eligibility rules.
+Do not add a sign-up form without a real registration destination.
+End with the organizer credit.
+
+Implementation and checks
+Deliver a complete self-contained HTML document.
+Put styling and interaction logic in the same file.
+Use readable, complete source lines.
+Use semantic headings and landmarks.
+Keep controls keyboard accessible.
+Use responsive layouts without horizontal page scrolling.
+Use visible focus styles and comfortably sized touch targets.
+Respect reduced-motion preferences for decorative animation.
+Wire every visible action to a working interaction.
+Keep all sample or device-local actions accurately described.
+Open Preview after the complete source has been processed.

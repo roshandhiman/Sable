@@ -1,0 +1,2 @@
+Build Super Pixel Run with three stages, WASD, arrows, Space and background music.
+Run through Sunny Meadows, Brick Fortress and Skyward Pipes. Add coin blocks, enemy stomps, stage selection, touch controls, fast drops, pause and mute.

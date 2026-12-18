@@ -1,0 +1,52 @@
+Create Moonseed Run, an original pixel platformer with keyboard controls and background music.
+
+Concept and look
+Make a side-scrolling 2D browser game named Moonseed Run.
+Set it on moon terraces above a violet night sky.
+The player is an original seed courier in a bright spacesuit.
+Give the courier a simple pixel silhouette that reads clearly.
+Use teal platform edges, amber seeds, and lavender rock formations.
+Draw the artwork in Canvas with sharp, pixelated edges.
+Use layered stars and distant terraces to suggest depth.
+Keep the controls and game goal visible around the game canvas.
+Show the title and a one-sentence description above the game.
+
+How it plays
+Move left and right with the arrow keys.
+Jump with Space.
+Add touchscreen buttons for left, right, and jump.
+Explain that players can click the game to focus the keyboard controls.
+Use gravity and solid landing surfaces.
+Include an opening platform, short gaps, and raised ledges.
+Scroll the camera smoothly within the level bounds.
+Place five collectible seeds across the level.
+Show an on-screen count from zero to five.
+Add a beacon at the far end of the level.
+Require all five seeds to activate the beacon.
+Tell players what to do if they reach the beacon early.
+Return players to the start when they fall.
+Keep collected seeds during a fall.
+Show elapsed time when the courier completes delivery.
+Add a Restart button that resets the run and the seed count.
+
+Audio and design
+Compose an original looping chiptune score.
+Include a short sound when the courier jumps or collects a seed.
+Start audio only when the player enables it.
+Provide a mute toggle that works without interrupting play.
+Keep the game responsive on a narrow phone.
+Avoid copied characters, game levels, artwork, music, and branding.
+Make the keyboard focus state visible.
+
+Implementation and checks
+Deliver a complete self-contained HTML document.
+Put styling and interaction logic in the same file.
+Use readable, complete source lines.
+Use semantic headings and landmarks.
+Keep controls keyboard accessible.
+Use responsive layouts without horizontal page scrolling.
+Use visible focus styles and comfortably sized touch targets.
+Respect reduced-motion preferences for decorative animation.
+Wire every visible action to a working interaction.
+Keep all sample or device-local actions accurately described.
+Open Preview after the complete source has been processed.

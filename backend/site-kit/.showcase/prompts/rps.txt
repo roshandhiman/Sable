@@ -1,0 +1,52 @@
+Build Triad Arcade, a pixel rock paper scissors game with scoring and music.
+
+Concept and design
+Use Triad Arcade as the game title.
+Create a retro arcade cabinet look.
+Use a dark violet background, mint buttons, and warm text.
+Keep the score and the move controls on one screen.
+Use a monospace typeface and square-edged controls.
+Draw original pixel sprites for Rock, Paper, and Scissors.
+Use separate canvases for the player and computer moves.
+Show two side-by-side score panels labeled You and CPU.
+Start both scores at zero.
+Give the initial screen a clear Choose your first move message.
+
+Gameplay
+Provide three buttons labeled Rock, Paper, and Scissors.
+The computer chooses a move independently each round.
+Rock beats Scissors.
+Paper beats Rock.
+Scissors beats Paper.
+A draw leaves both scores unchanged.
+Show both selected moves after every click.
+Add one point to the winner’s score.
+Show a written result that explains who won the round.
+The first side to five points wins the match.
+Show a distinct match-winning message.
+Disable the move buttons when the match ends.
+Add a New match button.
+New match resets score, sprites, and result text.
+Return keyboard focus to the move controls after reset.
+
+Sound and access
+Write a short original looping chiptune.
+Start the music only after the player chooses Play music.
+Provide a clear Mute music toggle.
+Use a short feedback sound when audio is enabled.
+Keep the score readable on mobile.
+Make all controls work with a keyboard.
+Use an announced result area so outcomes are available beyond color.
+
+Implementation and checks
+Deliver a complete self-contained HTML document.
+Put styling and interaction logic in the same file.
+Use readable, complete source lines.
+Use semantic headings and landmarks.
+Keep controls keyboard accessible.
+Use responsive layouts without horizontal page scrolling.
+Use visible focus styles and comfortably sized touch targets.
+Respect reduced-motion preferences for decorative animation.
+Wire every visible action to a working interaction.
+Keep all sample or device-local actions accurately described.
+Open Preview after the complete source has been processed.

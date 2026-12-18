@@ -1,0 +1,52 @@
+Build Found It, a campus lost and found website with searchable item reports.
+
+Purpose and design
+Use Found It as the site name.
+Use Lost on campus? as the main heading.
+Explain that the board helps return misplaced items to their owners.
+Use deep green, soft paper tones, and pale lime accents.
+Design for quick browsing on a phone.
+Keep Browse reports and Post a report visible in the navigation.
+Use a clear Post a report button in the hero.
+Organize the board into readable cards.
+Use text labels for Lost and Found so status does not depend on color.
+
+Starting reports
+Add a Found report for a Steel water bottle.
+Its location is the Library reading room.
+Identify it by a dark green lid with a clip.
+Add a Lost report for a Pencil case.
+Its location is the Design studio.
+Identify it as blue fabric with a brass zipper.
+Add a Found report for a Grid notebook.
+Its location is the Student centre.
+Identify it by a black cover and green elastic band.
+
+Search and reporting
+Search across item names, locations, and descriptions.
+Add All reports, Lost, and Found filter options.
+Update the visible result count.
+Show a helpful empty state when no reports match.
+Provide a report form with Lost or Found status.
+Require an item name, location, and identifying description.
+Limit field lengths to keep cards easy to scan.
+After submission, show the new report at the top.
+Clear the search and reset the filter after a successful local post.
+Provide a Resolve report button for reports the current user creates.
+Do not give visitors a resolve button on the starting sample reports.
+Save local reports when browser storage is available.
+Show confirmation after a report is posted.
+Do not collect personal contact details or claim that reports were sent to campus staff.
+
+Implementation and checks
+Deliver a complete self-contained HTML document.
+Put styling and interaction logic in the same file.
+Use readable, complete source lines.
+Use semantic headings and landmarks.
+Keep controls keyboard accessible.
+Use responsive layouts without horizontal page scrolling.
+Use visible focus styles and comfortably sized touch targets.
+Respect reduced-motion preferences for decorative animation.
+Wire every visible action to a working interaction.
+Keep all sample or device-local actions accurately described.
+Open Preview after the complete source has been processed.
