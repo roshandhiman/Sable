@@ -570,6 +570,17 @@
       :focus-visible {
         outline-color: #dcf692;
       }
+
+      .hero-content { background:radial-gradient(ellipse at 10% 0,#384937,transparent 70%),#171e1b }
+      .hero-content .mono { color:#dcf692 }
+      .hero-media .look { position:absolute; top:20px; right:20px; padding:12px 18px; background:#dcf692; color:#101510; border:0; border-radius:40px; font:bold 14px Arial; cursor:pointer }
+      .hero-media .look:hover { background:white }
+      .product-info { padding-block:1rem }
+      @media(prefers-reduced-motion:no-preference) {
+        .hero-media img { transition:transform 1s ease-out }
+        .hero-media:hover img { transform:scale(1.05) }
+      }
+
     </style>
   </head>
   <body>
@@ -606,7 +617,8 @@
             src="https://images.unsplash.com/photo-1445205170230-053b83016050?fit=crop&amp;w=1600&amp;q=75&amp;fm=webp"
             alt="A collection of everyday clothing and layers"
             fetchpriority="high"
-          /><figcaption>THE EVERYDAY COLLECTION</figcaption></figure
+          /><figcaption>THE EVERYDAY COLLECTION</figcaption>
+          <button type="button" class="look">Next look →</button></figure
         >
       </section>
       <section class="wrap section" id="collection">
@@ -771,6 +783,19 @@
             "An easy straight leg in rigid denim that softens with wear.",
         },
       ];
+      let lookIndex = -1;
+      const heroImage = document.querySelector(".hero-media img");
+      const heroLabel = document.querySelector(".hero-media figcaption");
+      const cover = { image:heroImage.src, name:heroImage.alt, position:"center" };
+      const looks = [...catalog, cover];
+      document.querySelector(".look").addEventListener("click", () => {
+        lookIndex = (lookIndex + 1) % looks.length;
+        const look = looks[lookIndex];
+        heroImage.src = look.image;
+        heroImage.alt = look.name;
+        heroImage.style.objectPosition = look.position;
+        heroLabel.textContent = look === cover ? "THE EVERYDAY COLLECTION" : look.name.toUpperCase();
+      });
       const money = new Intl.NumberFormat("en-US", {
         style: "currency",
         currency: "USD",

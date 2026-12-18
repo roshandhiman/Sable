@@ -181,6 +181,19 @@
       .hero .row {
         justify-content: center;
       }
+
+      body { background-image:radial-gradient(#d7baa4 1px,transparent 1px); background-size:18px 18px }
+      .card.hero { background:linear-gradient(155deg,#ffe0bd,#ffb6d8); border-radius:48% 48% 20px 20px; padding-top:2rem }
+      .hero .row { justify-content:center }
+      .hero h1 { font-style:italic; margin:18px 0 24px; text-shadow:3px 3px #fff4d9 }
+      .seals { width:145px; display:block; margin:auto }
+      #day { background:#fff9e9; border-style:dashed }
+      #day b { display:inline-block; margin:.6rem 0 .3rem }
+      @media(prefers-reduced-motion:no-preference) {
+        .seals { animation:sway 3s ease-in-out infinite alternate }
+        @keyframes sway { from {transform:rotate(-6deg)} to {transform:rotate(6deg)} }
+      }
+
     </style>
   </head>
   <body>
@@ -192,8 +205,13 @@
     >
     <main class="shell">
       <section class="card hero"
-        ><p>Wedding invitation</p><h1>Mira<br />&amp; Dev</h1
-        ><p>Come celebrate with us.</p
+        ><svg class="seals" viewBox="0 0 160 100" aria-hidden="true" stroke="#291d2c" stroke-width="4">
+            <circle cx="60" cy="60" r="31" fill="#ffde62"/>
+            <circle cx="100" cy="60" r="31" fill="#fff5d6"/>
+            <path d="M42 53v8m13-8v8m51-8v8m13-8v8M44 70q6 7 12 0m48 0q6 7 12 0" fill="none" stroke-linecap="round"/>
+            <path d="M80 32Q52 11 69 6Q76 3 80 11Q94 -2 99 11Q101 18 80 32Z" fill="#ff4667"/>
+          </svg><p>YOU’RE INVITED</p><h1>Mira<br />&amp; Dev</h1
+        ><p>Sunday · 07 March 2027</p
         ><div class="row"
           ><a class="button" href="#day">The day ↓</a
           ><a class="button" href="#rsvp">RSVP ↗</a></div
