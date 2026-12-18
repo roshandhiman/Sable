@@ -3,271 +3,710 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#100d10" />
+    <meta
+      name="description"
+      content="AVINYA 5.0, the annual capstone project showcase at Chitkara University, organized by Code2Chill. 19 December 2026, Einstein Hall, Galileo Block."
+    />
     <title>AVINYA 5.0 — Annual Capstone Project Showcase</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23100d10'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='6.5' fill='none' stroke='%23ff4e58' stroke-width='2' transform='rotate(-17 16 16)'/%3E%3C/svg%3E"
+    />
     <style>
       :root {
         --bg: #100d10;
         --ink: #f4eef0;
         --surface: #1b1419;
+        --surface-2: #261a20;
         --line: #51343b;
         --accent: #ff4e58;
+        --accent-ink: #1a0709;
         --muted: #cdbdc3;
+        --pale: #f7e9ee;
+        --serif: Georgia, "Times New Roman", serif;
+        --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        color-scheme: dark;
       }
 
-      * {
+      *,
+      *::before,
+      *::after {
         box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
       }
       body {
         margin: 0;
         background: var(--bg);
         color: var(--ink);
-        font:
-          16px/1.55 system-ui,
-          sans-serif;
+        font: 1rem/1.6 var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      dl,
+      dd {
+        margin: 0;
       }
       a {
         color: inherit;
       }
-      button,
-      input,
-      select,
-      textarea {
-        font: inherit;
-      }
-      button,
-      .button {
-        display: inline-block;
-        cursor: pointer;
-        border: 1px solid var(--line);
-        background: var(--accent);
-        color: var(--button-ink, #101014);
-        padding: 0.7rem 1rem;
-        border-radius: 0.55rem;
-        font-weight: 750;
-        text-decoration: none;
-      }
-      button:hover,
-      .button:hover {
-        filter: brightness(0.9);
-      }
       :focus-visible {
-        outline: 3px solid var(--focus, var(--accent));
-        outline-offset: 4px;
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+        border-radius: 4px;
       }
       .shell {
         width: min(1120px, calc(100% - 2.5rem));
         margin-inline: auto;
       }
-      header,
-      nav,
-      .row {
+      .skip {
+        position: absolute;
+        left: 1rem;
+        top: -4rem;
+        z-index: 10;
+        padding: 0.6rem 1rem;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 700;
+        border-radius: 0.4rem;
+      }
+      .skip:focus {
+        top: 1rem;
+      }
+
+      /* Buttons */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.8rem 1.4rem;
+        border: 1px solid var(--accent);
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font: 700 0.97rem/1.2 var(--sans);
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+          background-color 0.15s,
+          color 0.15s,
+          border-color 0.15s;
+      }
+      .btn:hover {
+        background: #ff7079;
+        border-color: #ff7079;
+      }
+      .btn.ghost {
+        background: transparent;
+        color: var(--pale);
+        border-color: var(--line);
+      }
+      .btn.ghost:hover {
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .btn.small {
+        padding: 0.55rem 1.05rem;
+        font-size: 0.9rem;
+      }
+
+      /* Header */
+      .top {
         display: flex;
         align-items: center;
-        gap: 1rem;
-        flex-wrap: wrap;
-      }
-      header {
         justify-content: space-between;
-        padding: 1.4rem 0;
+        gap: 1rem 2rem;
+        flex-wrap: wrap;
+        padding: 1.25rem 0;
         border-bottom: 1px solid var(--line);
       }
-      nav a {
-        text-underline-offset: 0.3em;
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        text-decoration: none;
       }
-      main {
-        padding-block: 1.5rem 3rem;
+      .brand svg {
+        flex: none;
       }
+      .brand strong {
+        display: block;
+        font: 700 1.02rem/1.2 var(--sans);
+      }
+      .brand span {
+        display: block;
+        color: var(--muted);
+        font-size: 0.84rem;
+        line-height: 1.2;
+      }
+      .top nav {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem 1.6rem;
+        flex-wrap: wrap;
+      }
+      .top nav a:not(.btn) {
+        color: var(--muted);
+        text-decoration: none;
+        padding: 0.3rem 0;
+        border-bottom: 1px solid transparent;
+      }
+      .top nav a:not(.btn):hover {
+        color: #fff;
+        border-bottom-color: var(--accent);
+      }
+
+      /* Hero */
       .hero {
-        padding: clamp(3rem, 9vw, 7rem) 0 2.5rem;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        padding: clamp(3.5rem, 10vw, 7.5rem) 0 clamp(2.5rem, 6vw, 4.5rem);
       }
-      h1,
-      h2,
-      h3,
-      p {
-        margin: 0 0 0.75rem;
+      .hero::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        width: min(980px, 130vw);
+        aspect-ratio: 1;
+        right: -30%;
+        top: -22%;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 78, 88, 0.6);
+        transform: rotate(-17deg) scaleY(0.6);
+        box-shadow:
+          0 0 70px rgba(166, 27, 50, 0.55),
+          inset 0 0 90px rgba(166, 27, 50, 0.28);
       }
       h1 {
-        font-size: clamp(2.8rem, 8vw, 7rem);
-        line-height: 0.96;
-        letter-spacing: -0.065em;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.12em;
+        font: 400 clamp(4rem, 15.5vw, 12rem) / 0.92 var(--serif);
+        letter-spacing: -0.06em;
+      }
+      h1 span {
+        background: linear-gradient(180deg, #fff 8%, #c9b8c0 62%, var(--pale));
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: transparent;
+        padding-bottom: 0.08em;
+      }
+      h1 .ver {
+        font-size: 0.34em;
+        font-style: italic;
+        letter-spacing: -0.03em;
+        margin-top: 0.2em;
+      }
+      .subtitle {
+        margin-top: 1.1rem;
+        font: italic 400 clamp(1.3rem, 3vw, 1.9rem) / 1.25 var(--serif);
+        color: var(--pale);
+      }
+      .lead {
+        max-width: 56ch;
+        margin-top: 1rem;
+        color: var(--muted);
+        font-size: 1.1rem;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.8rem;
+        margin-top: 1.8rem;
+      }
+
+      /* Countdown */
+      .countdown {
+        margin-top: 2.4rem;
+        color: var(--muted);
+      }
+      .countdown .units {
+        display: flex;
+        gap: 0.7rem;
+        flex-wrap: wrap;
+        margin-top: 0.7rem;
+      }
+      .countdown .unit {
+        min-width: 4.6rem;
+        padding: 0.6rem 0.9rem;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: rgba(27, 20, 25, 0.8);
+      }
+      .countdown b {
+        display: block;
+        color: #fff;
+        font: 400 1.9rem/1.1 var(--serif);
+        font-variant-numeric: tabular-nums;
+      }
+      .countdown .unit span {
+        font-size: 0.82rem;
+      }
+
+      /* Sections */
+      section {
+        padding-block: clamp(2.5rem, 6vw, 4rem);
       }
       h2 {
-        font-size: clamp(1.55rem, 4vw, 2.45rem);
-        line-height: 1.13;
-        letter-spacing: -0.04em;
+        font: 400 clamp(1.9rem, 4.5vw, 3rem) / 1.1 var(--serif);
+        letter-spacing: -0.03em;
+        color: #fff;
       }
-      p {
-        max-width: 65ch;
-      }
-      section + section {
-        margin-top: 2rem;
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-        gap: 1rem;
-      }
-      .card {
-        padding: 1.2rem;
-        border: 1px solid var(--line);
-        background: var(--surface);
-        border-radius: 0.8rem;
-      }
-      .label {
+      .intro {
+        margin-top: 0.6rem;
         color: var(--muted);
-        font-size: 0.85rem;
+        max-width: 60ch;
       }
-      form {
+      .section-body {
+        margin-top: 1.8rem;
+      }
+
+      /* Event details ticket */
+      .ticket {
         display: grid;
-        gap: 0.8rem;
-      }
-      label {
-        display: grid;
-        gap: 0.3rem;
-      }
-      input,
-      select,
-      textarea {
-        min-width: 0;
-        width: 100%;
+        grid-template-columns: repeat(3, 1fr);
         border: 1px solid var(--line);
-        border-radius: 0.4rem;
-        padding: 0.62rem;
-        background: var(--bg);
-        color: var(--ink);
+        border-radius: 14px;
+        background: var(--surface);
+        overflow: hidden;
       }
-      output {
+      .ticket > div {
+        padding: 1.6rem 1.7rem;
+        border-left: 1px dashed var(--line);
+      }
+      .ticket > div:first-child {
+        border-left: 0;
+      }
+      .ticket dt {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .ticket dt svg {
+        color: var(--accent);
+        flex: none;
+      }
+      .ticket dd {
+        margin-top: 0.55rem;
+        font: 400 clamp(1.3rem, 2.4vw, 1.65rem) / 1.25 var(--serif);
+        color: #fff;
+      }
+      .ticket dd small {
         display: block;
-        margin-top: 1rem;
+        margin-top: 0.6rem;
+        font: 0.86rem/1.45 var(--sans);
+        color: var(--muted);
       }
+
+      /* Prizes */
+      .podium {
+        display: grid;
+        grid-template-columns: 1fr 1.15fr 1fr;
+        gap: 1rem;
+        align-items: end;
+      }
+      .prize {
+        padding: 1.5rem;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+      }
+      .prize h3 {
+        font: 600 1rem/1.3 var(--sans);
+        color: var(--muted);
+      }
+      .prize .amount {
+        margin-top: 0.4rem;
+        font: 400 clamp(2.1rem, 4.6vw, 3.4rem) / 1.1 var(--serif);
+        color: #fff;
+      }
+      .prize.first {
+        order: 2;
+        padding-block: 2.6rem;
+        border-color: var(--accent);
+        border-radius: 16px;
+        background: var(--surface-2);
+        box-shadow: 0 0 50px rgba(166, 27, 50, 0.35);
+      }
+      .prize.first h3 {
+        color: var(--accent);
+      }
+      .prize.first .amount {
+        font-size: clamp(2.6rem, 5.6vw, 4.4rem);
+      }
+      .prize.second {
+        order: 1;
+        padding-block: 2rem;
+      }
+      .prize.third {
+        order: 3;
+      }
+
+      /* Participation */
+      .participate {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        gap: clamp(1.5rem, 4vw, 3.5rem);
+        align-items: start;
+      }
+      details {
+        border-bottom: 1px solid var(--line);
+      }
+      details:first-of-type {
+        border-top: 1px solid var(--line);
+      }
+      summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.1rem 0;
+        font-weight: 650;
+        cursor: pointer;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: "";
+        flex: none;
+        width: 0.55rem;
+        height: 0.55rem;
+        border-right: 2px solid var(--accent);
+        border-bottom: 2px solid var(--accent);
+        transform: rotate(45deg);
+        transition: transform 0.2s;
+      }
+      details[open] summary::after {
+        transform: rotate(-135deg);
+      }
+      details p {
+        padding-bottom: 1.2rem;
+        color: var(--muted);
+        max-width: 60ch;
+      }
+      .save {
+        padding: 1.8rem;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+      }
+      .save h3 {
+        font: 400 1.6rem/1.2 var(--serif);
+        color: #fff;
+      }
+      .save p {
+        margin: 0.7rem 0 1.3rem;
+        color: var(--muted);
+      }
+
+      /* Footer */
       footer {
-        padding-block: 1.4rem;
+        margin-top: 2rem;
         border-top: 1px solid var(--line);
         color: var(--muted);
       }
-      [hidden] {
-        display: none !important;
+      footer .shell {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.8rem 2rem;
+        flex-wrap: wrap;
+        padding-block: 1.6rem;
+        font-size: 0.92rem;
+      }
+
+      @media (max-width: 860px) {
+        .participate {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (max-width: 760px) {
+        .ticket {
+          grid-template-columns: 1fr;
+        }
+        .ticket > div {
+          border-left: 0;
+          border-top: 1px dashed var(--line);
+        }
+        .ticket > div:first-child {
+          border-top: 0;
+        }
+        .podium {
+          grid-template-columns: 1fr;
+        }
+        .prize.first,
+        .prize.second,
+        .prize.third {
+          padding-block: 1.5rem;
+        }
+        .prize.first {
+          order: 1;
+        }
+        .prize.second {
+          order: 2;
+        }
+        .prize.third {
+          order: 3;
+        }
+        .top nav .btn {
+          display: none;
+        }
+        .actions .btn {
+          flex: 1 1 100%;
+        }
       }
       @media (prefers-reduced-motion: no-preference) {
         html {
           scroll-behavior: smooth;
         }
       }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
 
-      .hero {
-        position: relative;
-        isolation: isolate;
-        overflow: hidden;
-      }
-      .hero::before {
-        content: "";
-        position: absolute;
-        inset: 5% -16% 8% 25%;
-        z-index: -1;
-        border: 1px solid #ee273d;
-        border-radius: 50%;
-        transform: rotate(-17deg);
-        box-shadow: 0 0 45px #a61b32;
-      }
-      h1 {
-        font:
-          400 clamp(4rem, 14vw, 12rem) / 0.9 Georgia,
-          serif;
-        background: linear-gradient(#fff, #b6a9b1 55%, #fff 75%);
-        background-clip: text;
-        color: transparent;
-        letter-spacing: -0.075em;
-      }
-      .hero strong {
-        display: block;
-        font:
-          400 clamp(3rem, 9vw, 7rem) / 1 Georgia,
-          serif;
-        color: #f7e9ee;
-      }
-      .prizes .card {
-        border-top: 3px solid var(--accent);
-      }
-      .prizes b {
-        font:
-          400 clamp(2rem, 5vw, 4rem) / 1.1 Georgia,
-          serif;
-      }
-      details {
-        padding: 1rem 0;
-        border-bottom: 1px solid var(--line);
-      }
-      summary {
-        cursor: pointer;
-        font-weight: 700;
+      .dateline { font: bold clamp(.68rem,1.4vw,.89rem) var(--sans); letter-spacing:.17em; color:#ff848c; margin-bottom:1.6rem }
+      .ribbon { position:absolute; width:58%; right:-7%; top:1%; z-index:-1; pointer-events:none }
+      .hero h1 { filter:drop-shadow(0 4px 10px #100609) }
+      .hero h1 span { background-image:linear-gradient(#fff 15%,#837c81 48%,#fff 52%,#eae2e4 68%,#746c72 94%) }
+      .prize { position:relative; overflow:hidden }
+      .prize:after { content:""; position:absolute; right:-46px; top:-45px; width:105px; height:105px; border:1px solid #dc304b; border-radius:50%; box-shadow:0 0 26px #bc00264a }
+      @media(max-width:760px){ .ribbon { width:86%; opacity:.45; top:0 } }
+      @media(prefers-reduced-motion:no-preference){
+        .ribbon { animation: drift 9s ease-in-out infinite alternate }
+        @keyframes drift { to { transform: translateY(3%) rotate(4deg) } }
+        .hero h1 { animation: enter .85s ease-out }
+        @keyframes enter { from { opacity:0; transform:translateY(16px) } }
       }
     </style>
   </head>
   <body>
-    <header class="shell"
-      ><b>Code2Chill · Chitkara University</b
-      ><nav aria-label="Event navigation"
-        ><a href="#details">Event details</a><a href="#prizes">Prizes</a></nav
-      ></header
-    >
-    <main class="shell">
-      <section class="hero">
-        <p>Annual Capstone Project Showcase</p>
-        <h1>AVINYA <strong>5.0</strong></h1>
-        <p
-          >Student teams present the capstone projects they’ve built and
-          demonstrate how their ideas work.</p
-        >
-        <a class="button" href="#details">Plan your visit</a>
-      </section>
-      <section id="details">
-        <h2>Event details</h2>
-        <div class="grid">
-          <article class="card"
-            ><h3>Date</h3
-            ><time datetime="2026-12-19">19 December 2026</time></article
-          >
-          <article class="card"
-            ><h3>Showcase hours</h3><p>10:00 AM–4:00 PM IST</p></article
-          >
-          <article class="card"
-            ><h3>Venue</h3
-            ><p>Einstein Hall, Galileo Block<br />Chitkara University</p
-            ><small class="label"
-              >The event notice lists the hall from 9:00 AM to 4:00 PM.</small
-            ></article
-          >
-        </div>
-      </section>
-      <section class="prizes" id="prizes">
-        <h2>Recognition and rewards</h2>
-        <div class="grid">
-          <article class="card"><h3>First prize</h3><b>₹10,000</b></article>
-          <article class="card"><h3>Second prize</h3><b>₹7,000</b></article>
-          <article class="card"><h3>Third prize</h3><b>₹5,000</b></article>
-        </div>
-      </section>
-      <section aria-labelledby="participate">
-        <h2 id="participate">Participation</h2>
-        <details open
-          ><summary>Which teams are eligible?</summary
-          ><p>One team from each group will be selected.</p></details
-        >
-        <details
-          ><summary>Who is organizing the showcase?</summary
-          ><p>Code2Chill organizes and conducts AVINYA 5.0.</p></details
-        >
-        <p
-          ><a
-            class="button"
+    <a class="skip" href="#main">Skip to content</a>
+
+    <div class="shell">
+      <header class="top">
+        <a class="brand" href="#top" aria-label="Code2Chill, Chitkara University">
+          <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="#1b1419" stroke="#51343b" />
+            <ellipse cx="16" cy="16" rx="10" ry="6" fill="none" stroke="#ff4e58" stroke-width="2" transform="rotate(-17 16 16)" />
+          </svg>
+          <div><strong>Code2Chill</strong><span>Chitkara University</span></div>
+        </a>
+        <nav aria-label="Event navigation">
+          <a href="#details">Event details</a>
+          <a href="#prizes">Prizes</a>
+          <a href="#participate">Participation</a>
+          <a
+            class="btn small"
             target="_blank"
             rel="noopener noreferrer"
             href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=AVINYA%205.0&amp;dates=20261219T043000Z%2F20261219T103000Z&amp;location=Einstein%20Hall%2C%20Galileo%20Block%2C%20Chitkara%20University"
-            >Add to Google Calendar</a
-          ></p
-        >
-      </section>
+            >Add to calendar</a
+          >
+        </nav>
+      </header>
+    </div>
+
+    <main id="main">
+      <div class="shell" id="top">
+        <div class="hero">
+          <svg class="ribbon" viewBox="0 0 640 600" aria-hidden="true">
+            <defs>
+              <linearGradient id="silk" x2="1" y2=".6">
+                <stop stop-color="#370007"/><stop offset=".34" stop-color="#ff202e"/>
+                <stop offset=".51" stop-color="#73000b"/><stop offset=".78" stop-color="#ff4451"/>
+                <stop offset="1" stop-color="#170105"/>
+              </linearGradient>
+              <radialGradient id="flare"><stop stop-color="white"/><stop offset=".22" stop-color="#ff2439"/><stop offset="1" stop-color="#ed001d" stop-opacity="0"/></radialGradient>
+            </defs>
+            <circle cx="335" cy="298" r="256" fill="none" stroke="#fff" stroke-opacity=".28"/>
+            <path d="M0 575Q390 517 487 278T640 52V182C469 128 554 598 0 575" fill="url(#silk)"/>
+            <ellipse cx="330" cy="310" rx="344" ry="100" fill="none" stroke="url(#silk)" stroke-width="2" transform="rotate(-32 330 310)"/>
+            <g transform="translate(527 91)">
+              <circle r="38" fill="url(#flare)"/>
+              <path d="M0 -25L2 -2L22 0L2 2L0 25L-2 2L-22 0L-2 -2Z" fill="white"/>
+            </g>
+          </svg>
+          <p class="dateline">19 DEC 2026 &nbsp; / &nbsp; EINSTEIN HALL</p>
+          <h1 aria-label="AVINYA 5.0"><span>AVINYA</span><span class="ver">5.0</span></h1>
+          <p class="subtitle">Annual Capstone Project Showcase</p>
+          <p class="lead">
+            Student teams present the capstone projects they’ve built and demonstrate how their ideas work.
+          </p>
+          <div class="actions">
+            <a class="btn" href="#details">Plan your visit</a>
+            <a
+              class="btn ghost"
+              target="_blank"
+              rel="noopener noreferrer"
+              href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=AVINYA%205.0&amp;dates=20261219T043000Z%2F20261219T103000Z&amp;location=Einstein%20Hall%2C%20Galileo%20Block%2C%20Chitkara%20University"
+              >Add to Google Calendar</a
+            >
+          </div>
+          <div class="countdown" id="countdown">
+            <p id="cd-status">Starts 19 December 2026 at 10:00 AM IST.</p>
+            <div class="units" id="cd-units" role="timer" aria-label="Time until the showcase starts" hidden>
+              <div class="unit"><b id="cd-d">00</b><span>days</span></div>
+              <div class="unit"><b id="cd-h">00</b><span>hours</span></div>
+              <div class="unit"><b id="cd-m">00</b><span>minutes</span></div>
+              <div class="unit"><b id="cd-s">00</b><span>seconds</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="shell">
+        <section id="details" aria-labelledby="details-h">
+          <h2 id="details-h">Event details</h2>
+          <dl class="ticket section-body">
+            <div>
+              <dt>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                Date
+              </dt>
+              <dd><time datetime="2026-12-19">19 December 2026</time></dd>
+            </div>
+            <div>
+              <dt>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                Showcase hours
+              </dt>
+              <dd>10:00 AM–4:00 PM IST</dd>
+            </div>
+            <div>
+              <dt>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>
+                Venue
+              </dt>
+              <dd>
+                Einstein Hall, Galileo Block<br />Chitkara University
+                <small>The event notice lists the hall as open from 9:00 AM to 4:00 PM.</small>
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section id="prizes" aria-labelledby="prizes-h">
+          <h2 id="prizes-h">Recognition and rewards</h2>
+          <p class="intro">₹22,000 in prizes across the top three teams.</p>
+          <div class="podium section-body">
+            <article class="prize first">
+              <h3>First prize</h3>
+              <p class="amount">₹10,000</p>
+            </article>
+            <article class="prize second">
+              <h3>Second prize</h3>
+              <p class="amount">₹7,000</p>
+            </article>
+            <article class="prize third">
+              <h3>Third prize</h3>
+              <p class="amount">₹5,000</p>
+            </article>
+          </div>
+        </section>
+
+        <section id="participate" aria-labelledby="participate-h">
+          <div class="participate">
+            <div>
+              <h2 id="participate-h">Participation</h2>
+              <div class="section-body">
+                <details open>
+                  <summary>Which teams are eligible?</summary>
+                  <p>The best team from each group will be selected.</p>
+                </details>
+                <details>
+                  <summary>Who is organizing the showcase?</summary>
+                  <p>Code2Chill organizes and conducts AVINYA 5.0.</p>
+                </details>
+                <details>
+                  <summary>What do teams do at the showcase?</summary>
+                  <p>Teams present the capstone projects they’ve built and demonstrate how their ideas work.</p>
+                </details>
+                <details>
+                  <summary>When and where is it?</summary>
+                  <p>19 December 2026, 10:00 AM–4:00 PM IST, at Einstein Hall, Galileo Block, Chitkara University.</p>
+                </details>
+              </div>
+            </div>
+            <aside class="save" aria-labelledby="save-h">
+              <h3 id="save-h">Save the date</h3>
+              <p>Add AVINYA 5.0 to your calendar with the time and venue filled in.</p>
+              <a
+                class="btn"
+                target="_blank"
+                rel="noopener noreferrer"
+                href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=AVINYA%205.0&amp;dates=20261219T043000Z%2F20261219T103000Z&amp;location=Einstein%20Hall%2C%20Galileo%20Block%2C%20Chitkara%20University"
+                >Add to Google Calendar</a
+              >
+            </aside>
+          </div>
+        </section>
+      </div>
     </main>
-    <footer class="shell">AVINYA 5.0 · Organized by Code2Chill</footer>
+
+    <footer>
+      <div class="shell">
+        <span>AVINYA 5.0, organized by Code2Chill</span>
+        <a href="#top">Back to top</a>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var status = document.getElementById("cd-status");
+        var units = document.getElementById("cd-units");
+        if (!status || !units) return;
+        var start = new Date("2026-12-19T10:00:00+05:30").getTime();
+        var end = new Date("2026-12-19T16:00:00+05:30").getTime();
+        var out = {
+          d: document.getElementById("cd-d"),
+          h: document.getElementById("cd-h"),
+          m: document.getElementById("cd-m"),
+          s: document.getElementById("cd-s"),
+        };
+        function pad(n) {
+          return n < 10 ? "0" + n : String(n);
+        }
+        function tick() {
+          var now = Date.now();
+          if (now >= end) {
+            status.textContent = "The showcase has concluded. Thank you to every team that took part.";
+            units.hidden = true;
+            return false;
+          }
+          if (now >= start) {
+            status.textContent = "The showcase is live now at Einstein Hall.";
+            units.hidden = true;
+            return true;
+          }
+          var t = Math.floor((start - now) / 1000);
+          out.d.textContent = pad(Math.floor(t / 86400));
+          out.h.textContent = pad(Math.floor((t % 86400) / 3600));
+          out.m.textContent = pad(Math.floor((t % 3600) / 60));
+          out.s.textContent = pad(t % 60);
+          status.textContent = "Time until the showcase starts:";
+          units.hidden = false;
+          return true;
+        }
+        if (tick()) {
+          var id = setInterval(function () {
+            if (!tick()) clearInterval(id);
+          }, 1000);
+        }
+      })();
+    </script>
   </body>
 </html>
