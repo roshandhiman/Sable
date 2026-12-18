@@ -11,7 +11,7 @@ import cors from 'cors'
 import { isBazaarLinkModelAvailable, listModels, localModelId } from './modelProviders.js'
 import { generate, generateStream } from './ai.js'
 import { githubSession, githubLogin, githubCallback, githubLogout, githubUser, githubRepos, githubPush } from './github.js'
-import { getPublishedWork, publishWork } from './publish.js'
+import { getPublishedWork, lookupPublishedWork, publishWork } from './publish.js'
 import { showcaseFile } from './site-kit/.showcase/catalog.js'
 
 const app = express()
@@ -114,6 +114,7 @@ app.post('/api/generate/stream', handleGenerateStream)
 
 app.post('/publish', publishWork)
 app.post('/api/publish', publishWork)
+app.post('/api/publish/lookup', lookupPublishedWork)
 app.get('/published/:slug', getPublishedWork)
 app.get('/api/published/:slug', getPublishedWork)
 
