@@ -22,3 +22,15 @@ test('lookup sends a digest and title without sending draft HTML', async t => {
   })
   assert.equal(await shareLink(page), '')
 })
+
+test('cached links are scoped to the owner, project and version', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async path =>
+    Response.json({ url: path === '/api/publish' ? url : null }))
+  assert.equal(await shareLink(page, true), url)
+  assert.equal(await shareLink(page), url)
+  assert.equal(fetch.mock.callCount(), 1)
+  for (const change of [{ html: 'new menu' }, { owner: 'bob' }, { projectId: 'two' }]) {
+    assert.equal(await shareLink({ ...page, ...change }), '')
+  }
+  assert.equal(fetch.mock.callCount(), 4)
+})
