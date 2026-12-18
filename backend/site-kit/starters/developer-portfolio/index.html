@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Mira Chen's portfolio of developer tools, design systems, and civic interfaces.">
+  <title>Mira Chen — Developer Portfolio</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7f5ef;
+      --ink: #192522;
+      --muted: #4e625b;
+      --line: #cad3c8;
+      --accent: #ddf987;
+      --night: #18342e;
+      font-family: "Avenir Next", Avenir, system-ui, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    :focus-visible {
+      outline: 3px solid #3f6b5b;
+      outline-offset: 4px;
+    }
+
+    .shell {
+      width: min(1150px, calc(100% - 3rem));
+      margin-inline: auto;
+    }
+
+    .navigation, .section-heading, .footer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem 2rem;
+    }
+
+    .navigation {
+      padding-block: 1.35rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .navigation nav {
+      display: flex;
+      gap: clamp(1rem, 4vw, 2.5rem);
+    }
+
+    .navigation a, .footer-row a {
+      font-weight: 650;
+      text-underline-offset: .25em;
+    }
+
+    .wordmark {
+      font-size: 1.1rem;
+      letter-spacing: -.05em;
+      text-decoration: none;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.35fr .65fr;
+      align-items: end;
+      gap: 3rem;
+      padding-block: clamp(4rem, 10vw, 8.5rem) clamp(3rem, 7vw, 6rem);
+    }
+
+    h1, h2, h3, p {
+      margin: 0;
+    }
+
+    h1 {
+      max-width: 11ch;
+      font: 580 clamp(3rem, 8vw, 7.4rem)/.96 Georgia, serif;
+      letter-spacing: -.075em;
+    }
+
+    h1 span {
+      color: #426752;
+      font-style: italic;
+    }
+
+    .hero-copy {
+      max-width: 34ch;
+      color: var(--muted);
+      font-size: clamp(1rem, 2.2vw, 1.24rem);
+    }
+
+    .action {
+      display: inline-block;
+      margin-top: 1.5rem;
+      border: 1px solid var(--ink);
+      padding: .75rem 1rem;
+      background: var(--accent);
+      color: var(--ink);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .work {
+      border-top: 1px solid var(--line);
+      padding-block: 2rem clamp(4rem, 8vw, 7rem);
+    }
+
+    h2 {
+      font: 580 clamp(2rem, 5vw, 3.75rem)/1 Georgia, serif;
+      letter-spacing: -.055em;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+    }
+
+    .filters[hidden], .project[hidden] {
+      display: none;
+    }
+
+    .filters button {
+      padding: .4rem .75rem;
+      border: 1px solid var(--line);
+      border-radius: 2rem;
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .filters button[aria-pressed="true"] {
+      border-color: var(--night);
+      background: var(--night);
+      color: white;
+    }
+
+    .projects {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.45rem;
+      margin-top: 1.7rem;
+    }
+
+    .project {
+      min-width: 0;
+      border: 1px solid var(--line);
+      background: #fffef9;
+    }
+
+    .work-image {
+      min-height: 15rem;
+      display: grid;
+      align-items: center;
+      padding: clamp(1rem, 4vw, 2.6rem);
+      background: #dcebe5;
+    }
+
+    .work-image.terminal {
+      background: var(--night);
+      color: #ecffd3;
+    }
+
+    .work-image.library {
+      background: #e9e4f5;
+    }
+
+    .surface {
+      border: 1px solid currentColor;
+      padding: 1rem;
+    }
+
+    .surface-label, .category, .role {
+      font: 650 .75rem/1.4 ui-monospace, monospace;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .route-list {
+      margin: .8rem 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .route-list li {
+      display: grid;
+      grid-template-columns: 2.5rem 1fr auto;
+      gap: .75rem;
+      align-items: center;
+      padding: .52rem 0;
+      border-top: 1px solid #9db8ad;
+      font-size: .86rem;
+    }
+
+    .route-list b {
+      background: #f3fff8;
+      padding: .15rem;
+      text-align: center;
+    }
+
+    .terminal pre {
+      overflow: auto;
+      margin-bottom: 0;
+      font-size: clamp(.7rem, 1.6vw, .9rem);
+      line-height: 1.8;
+    }
+
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: .6rem;
+      margin-top: 1rem;
+    }
+
+    .swatches span {
+      min-height: 4rem;
+      border: 1px solid var(--ink);
+      background: var(--accent);
+    }
+
+    .swatches span:nth-child(2) {
+      background: #7a65a9;
+    }
+
+    .swatches span:nth-child(3) {
+      background: var(--night);
+    }
+
+    .project-copy {
+      padding: 1.4rem;
+    }
+
+    .category, .role {
+      color: var(--muted);
+    }
+
+    h3 {
+      margin-block: .28rem .55rem;
+      font-size: clamp(1.35rem, 2.5vw, 2rem);
+      letter-spacing: -.05em;
+    }
+
+    details {
+      border-top: 1px solid var(--line);
+      margin-top: 1rem;
+      padding-top: .8rem;
+    }
+
+    summary {
+      width: fit-content;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    details p {
+      margin-top: .65rem;
+      color: var(--muted);
+    }
+
+    .about {
+      background: var(--accent);
+      padding-block: clamp(2.5rem, 7vw, 5rem);
+    }
+
+    .about-copy {
+      margin-top: 1rem;
+      max-width: 58ch;
+    }
+
+    footer {
+      padding-block: 1.4rem;
+    }
+
+    @media (max-width: 660px) {
+      .shell {
+        width: calc(100% - 2rem);
+      }
+
+      .hero, .projects {
+        grid-template-columns: 1fr;
+      }
+
+      .hero {
+        gap: 1.4rem;
+      }
+
+      .work-image {
+        min-height: 12rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="shell navigation">
+    <a class="wordmark" href="#top">Mira Chen</a>
+    <nav aria-label="Main navigation">
+      <a href="#work">Work</a>
+      <a href="#about">About</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="shell hero">
+      <div>
+        <p class="role">Software developer</p>
+        <h1>Software for the <span>everyday.</span></h1>
+      </div>
+      <div>
+        <p class="hero-copy">I’m Mira. I build tools for people navigating cities, maintaining systems, and shipping better interfaces.</p>
+        <a class="action" href="#work">Explore my work ↓</a>
+      </div>
+    </section>
+
+    <section class="shell work" id="work" aria-labelledby="work-title">
+      <div class="section-heading">
+        <h2 id="work-title">Selected work</h2>
+        <div class="filters" role="group" aria-label="Filter projects" hidden>
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="interface" aria-pressed="false">Interfaces</button>
+          <button type="button" data-filter="tools" aria-pressed="false">Dev tools</button>
+        </div>
+      </div>
+      <div class="projects">
+        <article class="project" data-category="interface">
+          <div class="work-image" aria-hidden="true">
+            <div class="surface">
+              <p class="surface-label">Crossing / Nearby departures</p>
+              <ul class="route-list">
+                <li><b>14</b><span>Library Square</span><time>4 min</time></li>
+                <li><b>22</b><span>River Market</span><time>9 min</time></li>
+                <li><b>8</b><span>West Terminal</span><time>13 min</time></li>
+              </ul>
+            </div>
+          </div>
+          <div class="project-copy">
+            <p class="category">Civic interface</p>
+            <h3>Crossing</h3>
+            <p>A mobile departure board that keeps saved stops readable on patchy connections.</p>
+            <details>
+              <summary>Read about Crossing</summary>
+              <p>The interface keeps the last fetched arrival times with a visible timestamp, so riders can tell how fresh the data is.</p>
+            </details>
+          </div>
+        </article>
+
+        <article class="project" data-category="tools">
+          <div class="work-image terminal" aria-hidden="true">
+            <div class="surface">
+              <p class="surface-label">Relay / Pipeline check</p>
+              <pre>$ relay check production
+✓ schema checks passed
+✓ credentials loaded
+↳ ready for deployment</pre>
+            </div>
+          </div>
+          <div class="project-copy">
+            <p class="category">Developer tool</p>
+            <h3>Relay</h3>
+            <p>A command-line utility that checks deployment configuration before it reaches CI.</p>
+            <details>
+              <summary>Read about Relay</summary>
+              <p>Validation groups errors by file and gives each issue a path and suggested fix. A JSON output mode supports automation.</p>
+            </details>
+          </div>
+        </article>
+
+        <article class="project" data-category="interface">
+          <div class="work-image library" aria-hidden="true">
+            <div class="surface">
+              <p class="surface-label">Common Ground / Color tokens</p>
+              <div class="swatches"><span></span><span></span><span></span></div>
+            </div>
+          </div>
+          <div class="project-copy">
+            <p class="category">Design system</p>
+            <h3>Common Ground</h3>
+            <p>A component library with shared color, spacing, and keyboard interaction patterns.</p>
+            <details>
+              <summary>Read about Common Ground</summary>
+              <p>Each component includes keyboard behavior, responsive examples, and a note on when to use it.</p>
+            </details>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="about" id="about">
+      <div class="shell">
+        <h2>About Mira</h2>
+        <p class="about-copy">I work across the interface and the systems that support it. My strongest projects start with a clear task and focus on how the software behaves for the people using it.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer-row">
+    <span>Mira Chen · Portfolio demo</span>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+
+  <script>
+    const filters = document.querySelector('.filters');
+    const buttons = [...filters.querySelectorAll('button')];
+    const projects = [...document.querySelectorAll('.project')];
+
+    filters.addEventListener('click', event => {
+      const selected = event.target.closest('button[data-filter]');
+      if (!selected) return;
+
+      for (const button of buttons) {
+        button.setAttribute('aria-pressed', String(button === selected));
+      }
+
+      for (const project of projects) {
+        project.hidden = selected.dataset.filter !== 'all' &&
+          project.dataset.category !== selected.dataset.filter;
+      }
+    });
+
+    filters.hidden = false;
+  </script>
+</body>
+</html>
