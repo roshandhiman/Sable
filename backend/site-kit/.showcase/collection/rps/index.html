@@ -182,6 +182,19 @@
         width: min(100%, 9rem);
         image-rendering: pixelated;
       }
+
+      body { background:radial-gradient(ellipse at 50% 30%,#392461,transparent 66%),linear-gradient(#282047 1px,transparent 1px),linear-gradient(90deg,#282047 1px,#120e26 1px); background-size:auto,36px 36px,36px 36px }
+      .hero { text-align:center; padding:1.7rem 0 1rem }
+      .hero p { margin-inline:auto }
+      h1 { letter-spacing:.06em; color:#8dffd0; text-shadow:0 5px #5144ab,0 9px #120e26 }
+      .arena { position:relative }
+      .arena:after { content:"VS"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-10deg); font:bold italic clamp(22px,5vw,52px) monospace; color:#ffe285; text-shadow:3px 3px #120e26 }
+      .arena>div { background:linear-gradient(#8dffd024,transparent); border-top:4px solid #8dffd0; padding:12px 0 }
+      .arena>div+div { background:linear-gradient(#ffa8bd24,transparent); border-color:#ffa8bd }
+      #moves { justify-content:center }
+      #moves button { flex:auto }
+      #round { text-align:center; color:#ffe285 }
+
     </style>
   </head>
   <body>
@@ -223,7 +236,7 @@
         >
         <output id="round" aria-live="polite">Choose your first move.</output>
       </section> </main
-    ><footer class="shell">Best of all rounds, first to five.</footer>
+    ><footer class="shell">Keyboard · 1 Rock / 2 Paper / 3 Scissors</footer>
 
     <script>
       const melody = [
@@ -329,6 +342,10 @@
       const result = document.querySelector("#round");
       const moves = [...document.querySelectorAll("[data-move]")];
       let score = [0, 0];
+      document.addEventListener("keydown", event => {
+        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (/^[123]$/.test(event.key)) moves[Number(event.key)-1].click();
+      });
 
       function draw(id, move) {
         const context = document.querySelector(id).getContext("2d");
@@ -352,6 +369,11 @@
           const outcome = (player - cpu + 3) % 3;
           if (outcome === 1) score[0] += 1;
           if (outcome === 2) score[1] += 1;
+          if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            document.querySelectorAll(".arena canvas").forEach((sprite, i) => {
+              sprite.animate([{transform:"translateY(0)"},{transform:"translate("+(i ? -14 : 14)+"px,-12px)"},{transform:"translateY(0)"}], {duration:260});
+            });
+          }
           playerScore.textContent = score[0];
           cpuScore.textContent = score[1];
           const over = score.includes(5);
