@@ -40,7 +40,7 @@ without a model request:
 | Create a pixel racing game | Start a race and steer with the arrow keys or onscreen controls. |
 
 The design system appears after about five seconds. The Code card streams
-complete HTML, CSS, and JavaScript lines over about 30–50 seconds before
+complete HTML, CSS, and JavaScript at 25 source lines per second before
 opening Preview.
 
 For a live model build, try **Build a one-page seed swap website from scratch

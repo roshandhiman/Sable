@@ -678,9 +678,8 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
 }
 
 const starterDesignDuration = 5000
-const minStarterCodeDuration = 30000
-const maxStarterCodeDuration = 50000
-const targetSourceLinesPerSecond = 15
+const starterLinesPerSecond = 25
+const starterLinesPerBatch = 5
 
 async function* streamStarterDesign(starter, signal, resumed = false) {
   yield { type: 'agent', agent: 'plan', status: 'running', detail: 'Preparing the ' + starter.title + ' design system.' }
@@ -691,24 +690,16 @@ async function* streamStarterDesign(starter, signal, resumed = false) {
   yield { type: 'agent', agent: 'plan', status: 'done', detail: starter.design.thoughtSummary }
 }
 
-async function* streamStarterSource(html, signal, start = 0, showcase = false) {
+async function* streamStarterSource(html, signal, start = 0) {
   const lines = html.slice(start).match(/[^\n]*\n|[^\n]+$/g) || []
-  if (!lines.length) return
-  const fullLineCount = start ? lines.length + (html.slice(0, start).match(/\n/g)?.length || 0) : lines.length
-  const minimum = showcase ? 55000 : minStarterCodeDuration
-  const maximum = showcase ? 115000 : maxStarterCodeDuration
-  const fullDuration = Math.min(maximum, Math.max(minimum, (fullLineCount - 1) * 1000 / targetSourceLinesPerSecond))
-  const duration = fullDuration * lines.length / fullLineCount
-  const batches = Math.min(lines.length, Math.ceil(duration / 200))
   const started = performance.now()
 
-  for (let batch = 0; batch < batches; batch++) {
+  for (let index = 0; index < lines.length; index += starterLinesPerBatch) {
     signal?.throwIfAborted()
-    const wait = started + duration * batch / Math.max(1, batches - 1) - performance.now()
+    const end = Math.min(index + starterLinesPerBatch, lines.length)
+    const wait = started + end * 1000 / starterLinesPerSecond - performance.now()
     if (wait > 0) await delay(wait, undefined, { signal })
-    const firstLine = Math.floor(batch * lines.length / batches)
-    const nextLine = Math.floor((batch + 1) * lines.length / batches)
-    yield { type: 'delta', text: lines.slice(firstLine, nextLine).join('') }
+    yield { type: 'delta', text: lines.slice(index, end).join('') }
   }
 }
 
@@ -719,7 +710,7 @@ async function* streamPreparedWebsite(website, prompt, signal, draft = '') {
   yield { type: 'agent', agent: 'build', status: 'running', detail: 'Writing the complete HTML, CSS, and JavaScript into Code.' }
   yield { type: 'meta', provider: 'Sable', resumeFrom }
 
-  yield* streamStarterSource(html, signal, resumeFrom, website.showcase)
+  yield* streamStarterSource(html, signal, resumeFrom)
 
   yield { type: 'agent', agent: 'build', status: 'done', detail: 'Finished writing the complete source.' }
   yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking document structure, links, and inline scripts.' }
