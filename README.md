@@ -48,3 +48,11 @@ with a working filter and a button that reserves a seed packet.** Auto tries
 GPT-OSS 20B first, with GPT-OSS 120B as the fallback. Provider failures switch
 automatically, a recoverable browser connection drop reconnects once, and
 Resume or Retry is available if the attempt cannot finish.
+
+## AVINYA showcase
+
+- [Presentation with embedded game recording](docs/SABLE-AVINYA.pptx)
+- [Live AVINYA event page](https://sable-dev.vercel.app/deployed/avinya-5-0-3d-aaf19414) and [standalone HTML](docs/avinya-3d.html)
+- [Sharing, QR downloads and version recovery](docs/sharing.md)
+
+The game recording uses a prepared starter. The invitation experiment uses GPT-OSS 20B via Groq with one direct call and two calls for the guided and reviewed version. It illustrates one workflow comparison. The extra review pass also changes the inference budget.
