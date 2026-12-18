@@ -126,9 +126,11 @@ export function ShareModal({ title, html, onClose }) {
         method: 'POST',
         body: JSON.stringify({ title: title || 'Sable Project', html }),
       });
-      const url = `${window.location.origin}/deployed/${data.slug}`;
-      setLink(url);
-      navigator.clipboard?.writeText(url).catch(() => {});
+      if (typeof data.url !== 'string' || !data.url.startsWith('https://')) {
+        throw new Error('Publishing did not return a public link.');
+      }
+      setLink(data.url);
+      navigator.clipboard?.writeText(data.url).catch(() => {});
     } catch (err) {
       setError(err.message || 'Could not publish project');
     } finally {

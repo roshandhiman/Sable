@@ -32,7 +32,7 @@ Sable commits the complete generated HTML, CSS, and JavaScript as `index.html`.
 Open [SABLE locally](http://localhost:5173/app), start a new workspace, and send
 **Create a developer portfolio website**. This prompt uses the bundled Mira Chen
 portfolio. SABLE shows its design system after about five seconds, streams the
-full HTML source into the Code card over about fifteen seconds, then opens
+full HTML source into the Code card over about one minute, then opens
 Preview. The filter buttons and case notes work in the preview.
 
 The starter runs without a model request. A follow-up requesting a new feature

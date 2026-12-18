@@ -1,5 +1,33 @@
 import crypto from 'crypto'
 
+const defaultPublicOrigin = 'https://sable-dev.vercel.app'
+const localPublishHosts = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
+const publishedSlug = /^[a-z0-9-]+-[a-f0-9]{8}$/
+
+function publicOrigin() {
+  const url = new URL(process.env.PUBLISH_PUBLIC_ORIGIN?.trim() || defaultPublicOrigin)
+  if (url.protocol !== 'https:' || url.username || url.password || localPublishHosts.has(url.hostname)) {
+    throw new Error('Publishing requires a public HTTPS origin')
+  }
+  return url.origin
+}
+
+async function publishOnHostedSable(origin, title, html) {
+  const response = await fetch(new URL('/api/publish', origin), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, html }),
+    signal: AbortSignal.timeout(20000),
+    redirect: 'error'
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.error || 'The hosted publisher could not deploy this project')
+  if (typeof data?.slug !== 'string' || !publishedSlug.test(data.slug)) {
+    throw new Error('The hosted publisher did not return a deployment link')
+  }
+  return data.slug
+}
+
 const config = () => ({
   url: (process.env.PUBLISH_SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, ''),
   key: process.env.PUBLISH_SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || ''
@@ -31,14 +59,20 @@ const toSlug = (value) => String(value || 'project')
 export const publishWork = async (req, res) => {
   const { title, html } = req.body || {}
   if (!html) return res.status(400).json({ error: 'Nothing to publish' })
-  const slug = `${toSlug(title)}-${crypto.randomBytes(4).toString('hex')}`
   try {
-    await request('published_works', {
-      method: 'POST',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ slug, html: String(html) })
-    })
-    res.json({ slug })
+    const origin = publicOrigin()
+    let slug
+    if (!process.env.VERCEL && localPublishHosts.has(req.hostname)) {
+      slug = await publishOnHostedSable(origin, title, String(html))
+    } else {
+      slug = toSlug(title) + '-' + crypto.randomBytes(4).toString('hex')
+      await request('published_works', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ slug, html: String(html) })
+      })
+    }
+    res.json({ slug, url: new URL('/deployed/' + slug, origin).href })
   } catch (error) {
     res.status(500).json({ error: error.message })
   }

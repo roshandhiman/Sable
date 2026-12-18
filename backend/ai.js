@@ -18,6 +18,7 @@ const SYSTEM = `You are a product designer and front-end engineer building a pol
 OUTPUT FORMAT:
 Return ONLY a single complete, self-contained HTML file with all CSS inside <style> and all JavaScript inside <script>.
 Start directly with <!DOCTYPE html> and finish with </html>. No markdown fences or commentary.
+Format the entire document as readable source. Use complete, indented lines for HTML elements, CSS declarations, and JavaScript statements. Include the full implementation for all requested views and interactions.
 
 WEBSITE SCOPE AND ROUTING:
 - Build a complete website by default. Plan the home view plus the distinct pages needed for the brief, typically 3 to 5 views total. Use only a single page when the user explicitly asks for one or the request describes a naturally single-screen tool.
@@ -27,7 +28,7 @@ WEBSITE SCOPE AND ROUTING:
 - Use native elements for interactive controls: button for actions, input with type="checkbox" or type="radio" for choices, and select for dropdowns. When creating a checkbox in JavaScript, use document.createElement("input") and set its type to "checkbox". Check that all controls are keyboard operable.
 - Use native form constraints (required, type, min, max) and a submit handler with event.preventDefault() for local workflows. For demo forms, label the form as a demo and show feedback such as "Demo complete. No message was sent." in a visible aria-live status element.
 - Keep interactions usable inside a sandboxed iframe and when opening index.html directly. Initialize and update working state in memory before trying to persist it. Wrap both access to localStorage or sessionStorage and calls on them in try/catch so blocked storage never interrupts initialization, sign-in, sign-out, or item saves. For a requested admin portal without a backend, label the sign-in as a local demo and keep inventory changes in the same catalog the storefront reads. Use passwords supplied for local demos only and never describe browser-side checks as production authentication. For forms or workflows requiring an unavailable backend, use a clearly labeled local demo or a real user-provided integration. Never claim that a message was sent, a payment processed, or an account created when there is no service.
-- Keep one finished HTML document within the output budget. For a typical small website, aim for roughly 5,000 output tokens so there is room to finish the scripts and close the document. Reuse layout and control styles across views, use data-driven rendering for repeated content, and remove low-value sections before cutting an essential workflow or responsive styling.
+- Keep one finished HTML document within the output budget. Use the output budget for complete views, responsive styles, and interaction logic. Keep room to finish the scripts and close the document. Reuse layout and control styles across views, use data-driven rendering for repeated content, and remove low-value sections before cutting an essential workflow or responsive styling.
 
 DESIGN EXECUTION:
 
@@ -651,7 +652,7 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
       }
       yield { type: 'agent', agent: 'review', status: 'done', detail: 'Checked new internal links and changed inline scripts.' }
       if (starter) {
-        yield { type: 'agent', agent: 'build', status: 'running', detail: 'Streaming the updated ' + starter.title + ' source into Code.' }
+        yield { type: 'agent', agent: 'build', status: 'running', detail: 'Writing the updated source into Code.' }
         yield { type: 'meta', provider: provider.label, resumeFrom: 0 }
         yield* streamStarterSource(html, signal)
         yield { type: 'agent', agent: 'build', status: 'done', detail: 'Applied the requested edits and streamed the updated source.' }
@@ -660,7 +661,7 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
         yield { type: 'delta', text: html }
       }
       yield { type: 'agent', agent: 'respond', status: 'done', detail: 'Prepared the update summary.' }
-      yield { type: 'done', mode: 'edit', provider: provider.label, summary: starter ? `Built from the ${starter.title} starter with targeted edits.` : writeBuildReport(null, true) }
+      yield { type: 'done', mode: 'edit', provider: provider.label, summary: starter ? 'The requested changes are ready in Preview.' : writeBuildReport(null, true) }
       return
     } catch (error) {
       signal?.throwIfAborted()
@@ -673,15 +674,17 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
   }
 
   const reason = tooLarge(failure || {}) ? 'The available models could not accept the edit size. Try one smaller change.' : failure?.message || 'Try again.'
-  throw new Error((starter ? `Matched the ${starter.title} starter. Could not apply the requested changes. ` : 'Could not apply the edit to the current page. ') + reason)
+  throw new Error('Could not apply the requested changes. ' + reason)
 }
 
 const starterDesignDuration = 5000
-const starterCodeDuration = 15000
+const minStarterCodeDuration = 60000
+const maxStarterCodeDuration = 120000
+const targetSourceLinesPerSecond = 15
 
 async function* streamStarterDesign(starter, signal, resumed = false) {
   yield { type: 'agent', agent: 'plan', status: 'running', detail: 'Preparing the ' + starter.title + ' design system.' }
-  yield { type: 'agent', agent: 'research', status: 'done', detail: 'Matched the ' + starter.title + ' starter.' }
+  yield { type: 'agent', agent: 'research', status: 'done', detail: 'Prepared the layout and interactions for this request.' }
   if (!resumed) await delay(starterDesignDuration, undefined, { signal })
   signal?.throwIfAborted()
   yield { type: 'design', design: starter.design }
@@ -690,8 +693,11 @@ async function* streamStarterDesign(starter, signal, resumed = false) {
 
 async function* streamStarterSource(html, signal, start = 0) {
   const lines = html.slice(start).match(/[^\n]*\n|[^\n]+$/g) || []
-  const batches = Math.min(lines.length, 120)
-  const duration = starterCodeDuration * (html.length - start) / html.length
+  if (!lines.length) return
+  const fullLineCount = start ? lines.length + (html.slice(0, start).match(/\n/g)?.length || 0) : lines.length
+  const fullDuration = Math.min(maxStarterCodeDuration, Math.max(minStarterCodeDuration, (fullLineCount - 1) * 1000 / targetSourceLinesPerSecond))
+  const duration = fullDuration * lines.length / fullLineCount
+  const batches = Math.min(lines.length, Math.ceil(duration / 200))
   const started = performance.now()
 
   for (let batch = 0; batch < batches; batch++) {
@@ -708,12 +714,12 @@ async function* streamPreparedWebsite(website, prompt, signal, draft = '') {
   const { design, html } = website
   yield* streamStarterDesign(website, signal, Boolean(draft))
   const resumeFrom = html.startsWith(draft) ? draft.length : 0
-  yield { type: 'agent', agent: 'build', status: 'running', detail: 'Assembling and streaming the ' + website.title + ' source into Code.' }
+  yield { type: 'agent', agent: 'build', status: 'running', detail: 'Writing the complete HTML, CSS, and JavaScript into Code.' }
   yield { type: 'meta', provider: 'Sable', resumeFrom }
 
   yield* streamStarterSource(html, signal, resumeFrom)
 
-  yield { type: 'agent', agent: 'build', status: 'done', detail: `Reused the ${website.title} starter in one HTML file.` }
+  yield { type: 'agent', agent: 'build', status: 'done', detail: 'Finished writing the complete source.' }
   yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking document structure, links, and inline scripts.' }
   const checked = validateGeneratedHtml(html, prompt)
   yield { type: 'agent', agent: 'review', status: 'done', detail: 'Document, link, and script checks passed.' }

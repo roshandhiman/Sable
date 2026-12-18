@@ -461,7 +461,9 @@ function WorkspaceSession({ id, owner, work, initialState }) {
 
       const flushCode = () => {
         codeTimer = null;
-        if (abortRef.current === controller && !controller.signal.aborted) setDisplayedCode(cleanLiveHtml(raw));
+        if (abortRef.current !== controller || controller.signal.aborted) return;
+        const completeLinesEnd = raw.lastIndexOf('\n');
+        setDisplayedCode(completeLinesEnd < 0 ? '' : cleanLiveHtml(raw.slice(0, completeLinesEnd + 1)));
       };
       const scheduleCode = () => {
         if (codeTimer === null) codeTimer = setTimeout(flushCode, 80);
