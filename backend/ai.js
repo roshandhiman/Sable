@@ -153,6 +153,11 @@ function unfinishedDocument(raw) {
   return draft
 }
 
+function canContinueDraft(html) {
+  const documentBody = html.replace(/<!--[\s\S]*?-->|<(style|script)\b[^>]*>(?:(?!<\/\1\s*>)[\s\S])*(?:<\/\1\s*>|$)/gi, '')
+  return /<body\b[^>]*>/i.test(documentBody)
+}
+
 function continuationMessages(messages, checkpoint, failure, contextLimit) {
   const [system, ...context] = messages
   const directive = 'Continuation mode overrides the original output format. The supplied draft is already written. Return the remaining code only. Begin by copying the given tail exactly once so it can be aligned, then finish the interrupted token, line, or block at the next character. Keep all existing HTML, IDs, styles, and JavaScript ahead of that point. Do not output a new doctype or restart the document. End the combined document with </html>. Return raw code without markdown or commentary.'
@@ -184,7 +189,7 @@ function alignContinuation(checkpoint, text) {
   const restartedTag = suffix.match(/^\s*<(html|head|body)\b/i)?.[1]
   if (/^\s*<!doctype html\b/i.test(suffix) ||
     (restartedTag && new RegExp(`<${restartedTag}\\b`, 'i').test(checkpoint))) {
-    throw new Error('The fallback model tried to restart the document.')
+    throw Object.assign(new Error('The fallback model tried to restart the document.'), { code: 'document_restart' })
   }
   return suffix
 }
@@ -769,7 +774,10 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
 
   let design = null
   if (resuming) {
-    yield { type: 'agent', agent: 'plan', status: 'done', detail: repairCandidate ? 'Repairing the saved draft in place.' : 'Continuing the saved draft from its last line.' }
+    const detail = repairCandidate ? 'Repairing the saved draft in place.'
+      : canContinueDraft(startingPoint) ? 'Continuing the saved draft from its last line.'
+      : 'Rebuilding from the original request because the draft stopped before the page body.'
+    yield { type: 'agent', agent: 'plan', status: 'done', detail }
   } else if (local) {
     yield { type: 'agent', agent: 'plan', status: 'done', detail: 'Using the request directly as the design brief for Ollama.' }
   } else {
@@ -800,7 +808,8 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   const order = providerOrder(selectedId, 'build', unavailable)
   let generationError
   let lastProviderError
-  let checkpoint = startingPoint
+  let retainedDraft = startingPoint
+  let checkpoint = canContinueDraft(startingPoint) ? startingPoint : ''
 
   for (const provider of order) {
     if (!provider.stream || unavailable.has(provider.keyEnv)) continue
@@ -916,7 +925,10 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
       recordProviderFailure(provider, e, unavailable)
       lastProviderError = e
       if (streamedCode) generationError = e.message
-      checkpoint = unfinishedDocument(rawHtml) || checkpoint
+      const candidate = unfinishedDocument(rawHtml)
+      retainedDraft = candidate || retainedDraft
+      if (e.code === 'document_restart') checkpoint = ''
+      else if (candidate) checkpoint = canContinueDraft(candidate) ? candidate : ''
       if (reviewing) yield { type: 'agent', agent: 'review', status: 'retry', detail: e.message }
       yield {
         type: 'agent',
@@ -930,7 +942,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
     }
   }
 
-  throw new Error(repairCandidate ? 'The draft still has a code error. Resume to retry the repair.' : checkpoint ? 'The models stopped before finishing. Resume to continue the saved draft.' : generationError || (lastProviderError
+  throw new Error(repairCandidate ? 'The draft still has a code error. Resume to retry the repair.' : retainedDraft ? 'The models stopped before finishing. Resume to retry from the saved request.' : generationError || (lastProviderError
     ? `The configured models could not build the page. Last failure: ${lastProviderError.message}`
     : 'No configured model is available to build this page. Check the backend provider keys.'))
 }

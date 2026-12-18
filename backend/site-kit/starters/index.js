@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { personalizeEvent, readEventDetails } from './event-details.js'
+import { personalizePortfolio, readPortfolioDetails } from './portfolio-details.js'
 
 const entries = JSON.parse(await readFile(new URL('./manifest.json', import.meta.url), 'utf8'))
 
@@ -33,13 +34,14 @@ export async function loadStarter(prompt) {
   const text = normalize(request)
   if (/\b(?:from scratch|(?:do not|don't|without) (?:use |using )?(?:a |an |any |the )?(?:starter|template))\b/.test(text)) return null
   const event = readEventDetails(request)
+  const portfolio = readPortfolioDetails(request)
   const matches = entries.filter(entry =>
-    text.match(variants[entry.id]) || (entry.id === 'college-event' && event)
+    text.match(variants[entry.id]) || (entry.id === 'college-event' && event) || (entry.id === 'developer-portfolio' && portfolio)
   )
   if (matches.length !== 1) return null
 
   const entry = matches[0]
-  const details = entry.id === 'college-event' ? event : null
+  const details = entry.id === 'college-event' ? event : entry.id === 'developer-portfolio' ? portfolio : null
   const intent = details ? normalize(details.remaining) : text
   const otherWords = intent.replace(variants[entry.id], ' ').match(/[\p{Letter}\p{Number}]+/gu) || []
   const standard = otherWords.every(word => simpleWords.test(word))
@@ -55,11 +57,16 @@ export async function loadStarter(prompt) {
 
   const source = await documents.get(entry.id)
   const hackathon = /\bhackathon\b/.test(intent)
-  const html = details ? personalizeEvent(source, details, hackathon) : source
+  let html = source
+  if (details) {
+    html = entry.id === 'college-event'
+      ? personalizeEvent(source, details, hackathon)
+      : personalizePortfolio(source, details)
+  }
   const design = {
     brandName: details?.name || entry.title,
     aesthetic: entry.aesthetic,
-    thoughtSummary: details ? 'Campus event layout with the supplied schedule and on-device registration.' : entry.summary,
+    thoughtSummary: details && entry.id === 'college-event' ? 'Campus event layout with the supplied schedule and on-device registration.' : entry.summary,
     palette: entry.palette,
     fonts: entry.fonts,
     systemFonts: true
