@@ -172,6 +172,22 @@
       #report {
         max-width: 40rem;
       }
+
+      .hero { position:relative; max-width:none; isolation:isolate }
+      .art { width:42%; position:absolute; right:2%; top:50%; transform:translateY(-50%); z-index:-1; max-height:92% }
+      .hero h1,.hero p { max-width:52% }
+      @media(max-width:690px) {
+        .hero h1,.hero p { max-width:none }
+        .art { position:static; transform:none; display:block; width:100%; height:145px; margin:0 auto 20px }
+      }
+
+      .hero { background:radial-gradient(circle at 78% 45%,#305b47,#102f25 62%) }
+      .hero .button { background:#c7ed86; color:#152b20; border-radius:30px }
+      .item { border-top:5px solid #72a554; box-shadow:0 8px 24px #1a342910; overflow-wrap:anywhere }
+      .item[data-type=Lost] { border-top-color:#f29265 }
+      .item h3 { font-size:1.6rem; letter-spacing:-.04em }
+      #board input,#board select { background:white; padding:.85rem }
+
     </style>
   </head>
   <body>
@@ -184,7 +200,18 @@
     >
     <main class="shell">
       <section class="hero"
-        ><h1>Lost on campus?</h1
+        ><svg class="art" viewBox="0 0 390 330" aria-hidden="true">
+            <path d="M22 70Q120 0 248 170T366 80" stroke="#c7ed86" fill="none" stroke-width="3" stroke-dasharray="6 8"/>
+            <g transform="rotate(-13 170 170)">
+              <rect x="60" y="60" width="220" height="236" rx="18" fill="#fcf8ed"/>
+              <rect x="122" y="43" width="94" height="36" fill="#c7ed86"/>
+              <circle cx="145" cy="150" r="32" stroke="#193b2b" stroke-width="18" fill="none"/>
+              <path d="M170 175l48 48m-25-14 17-17" stroke="#193b2b" stroke-width="18"/>
+              <text x="90" y="264" font-family="monospace" font-size="20" fill="#193b2b">CAMPUS / 01</text>
+            </g>
+            <circle cx="261" cy="156" r="68" fill="#c7ed8640" stroke="#c7ed86" stroke-width="15"/>
+            <path d="M313 203l46 51" stroke="#c7ed86" stroke-width="22" stroke-linecap="round"/>
+          </svg><h1>Lost on campus?</h1
         ><p
           >Give misplaced items a better chance of getting back to their
           owners.</p
@@ -288,6 +315,7 @@
           ...visible.map((item) => {
             const article = document.createElement("article");
             article.className = "card item";
+            article.dataset.type = item.type;
             const label = document.createElement("p");
             label.className = "label";
             label.textContent = item.type + " · " + item.place;
