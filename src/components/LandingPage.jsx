@@ -26,7 +26,6 @@ export default function LandingPage({ onStart }) {
         />
       </div>
 
-      <img className="sable-landing__mark" src="/favicon.svg" alt="" />
       <h1 className="sable-landing__title">SABLE</h1>
       <Link className="sable-landing__start" to="/app" onClick={onStart} replace>
         Get Started

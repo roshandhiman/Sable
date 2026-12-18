@@ -12,15 +12,6 @@
   color-scheme: dark;
 }
 
-.sable-landing__mark {
-  position: absolute;
-  z-index: 2;
-  top: clamp(16px, 4svh, 46px);
-  width: clamp(42px, min(10vw, 12svh), 104px);
-  aspect-ratio: 1;
-  pointer-events: none;
-}
-
 .sable-landing__field {
   position: absolute;
   inset: 0;

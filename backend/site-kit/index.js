@@ -1,3 +1,4 @@
+import { noMotion } from '../agent-skills/index.js'
 import { parse } from 'parse5'
 import { layouts } from './layouts.js'
 import { effects, effectScript } from './effects.js'
@@ -21,7 +22,6 @@ function words(value) {
 }
 
 function effectAllowed(prompt, key) {
-  const noMotion = /\b(?:no|without|disable|remove|skip|avoid)\s+(?:all\s+)?(?:animations?|motion|animated effects?|effects?)\b|\bstatic (?:site|page|design)\b/i
   if (noMotion.test(prompt)) return false
   const disabled = {
     reveal: /\b(?:no|without|disable|remove|skip|avoid)\s+(?:scroll animations?|scroll reveal|reveal animations?)\b/i,

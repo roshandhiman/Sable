@@ -927,6 +927,7 @@ function WorkspaceSession({ id, owner, work, initialState }) {
     <div className="ws-root">
       <header className="ws-topbar">
         <div className="ws-topbar__left">
+          <img src="/favicon.svg" width="26" height="26" alt="Sable" />
           <button
             type="button"
             className="ws-icon-btn"
@@ -936,7 +937,6 @@ function WorkspaceSession({ id, owner, work, initialState }) {
             <Menu size={17} />
           </button>
 
-          <img src="/favicon.svg" width="26" height="26" alt="Sable" />
           <span className="ws-topbar__title">{projectTitle}</span>
           {saveStatus && <span className="ws-save-status" role="status">{saveStatus}</span>}
 

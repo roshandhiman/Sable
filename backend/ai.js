@@ -1,4 +1,4 @@
-import { withAgentSkills } from './agent-skills/index.js'
+import { withAgentSkills, wantsBrutalism, motionRequest } from './agent-skills/index.js'
 import { selectEditContext } from './pageEditContext.js'
 import path from 'path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -21,9 +21,9 @@ Start directly with <!DOCTYPE html> and finish with </html>. No markdown fences 
 Format the entire document as readable source. Use complete, indented lines for HTML elements, CSS declarations, and JavaScript statements. Include the full implementation for all requested views and interactions.
 
 WEBSITE SCOPE AND ROUTING:
-- Build a complete website by default. Plan the home view plus the distinct pages needed for the brief, typically 3 to 5 views total. Use only a single page when the user explicitly asks for one or the request describes a naturally single-screen tool.
+- Build a complete website by default. Plan the home view plus the distinct pages needed for the brief, using the fewest views that cover the workflow. Keep landing pages, invitations, simple menus and single-screen tools on one page unless the user requests more.
 - Build those pages as distinct views in the same HTML document. Each view needs its own heading, meaningful content, and any actions appropriate to that page. Shared header, navigation, and footer should stay consistent across views. Scrolling to a section on the home view does not count as another page.
-- Use real fragment links such as href="#home" and href="#services" for in-site navigation. Read location.hash on startup and on hashchange, show only the requested view, handle empty or unknown hashes gracefully, update the document title and aria-current, and scroll to the new view. Browser Back and Forward must work. Place every page view in the HTML with a unique lowercase ID. Include every linked view in the router, including views linked from icons, buttons, and the footer. Before returning the HTML, trace every literal href="#..." to an existing ID and check that the router recognizes each page ID. When an action only updates a count or opens a panel, use a button and the matching action instead of inventing a route. Do not use separate files, pathname routes, a base tag, or a server-dependent router.
+- For a single page, use normal section anchors and keep all sections visible. For multi-view sites, use real fragment links such as href="#home" and href="#services" for in-site navigation. Read location.hash on startup and on hashchange, show only the requested view, handle empty or unknown hashes gracefully, update the document title and aria-current, and scroll to the new view. Browser Back and Forward must work. Place every page view in the HTML with a unique lowercase ID. Include every linked view in the router, including views linked from icons, buttons, and the footer. Before returning the HTML, trace every literal href="#..." to an existing ID and check that the router recognizes each page ID. When an action only updates a count or opens a panel, use a button and the matching action instead of inventing a route. Do not use separate files, pathname routes, a base tag, or a server-dependent router.
 - Implement the core workflow end to end in vanilla JavaScript. Every visible button, menu, form, search field, filter, cart item, tab, or toggle must do what it says. Wire primary calls to action to existing pages or implemented actions. Use explicit validation, empty states, and visible results where relevant. Omit controls with no useful action.
 - Use native elements for interactive controls: button for actions, input with type="checkbox" or type="radio" for choices, and select for dropdowns. When creating a checkbox in JavaScript, use document.createElement("input") and set its type to "checkbox". Check that all controls are keyboard operable.
 - Use native form constraints (required, type, min, max) and a submit handler with event.preventDefault() for local workflows. For demo forms, label the form as a demo and show feedback such as "Demo complete. No message was sent." in a visible aria-live status element.
@@ -583,7 +583,7 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
     ? 'The existing source is the supplied starter. Use it as the page being edited. Treat create/build language as a request to customize this page. Change only the requested details or features. Preserve the layout, framework, existing interactions, and stylesheet unless the user explicitly asks to change them. Replace contradictory sample data throughout the page when supplying new details.'
     : ''
   const styles = html => html.match(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi)?.join('\n') || ''
-  const styleRequested = /\b(?:redesign|rebrand|restyle|theme|palette|colou?rs?|fonts?|typography|layout|spacing|styling|style|css|polish)\b/i.test(prompt)
+  const styleRequested = wantsBrutalism(prompt) || motionRequest.test(prompt) || /\b(?:redesign|rebrand|restyle|theme|palette|colou?rs?|fonts?|typography|layout|spacing|styling|style|css|polish)\b/i.test(prompt)
   const order = providerOrder(selectedId, 'build', unavailable)
   const tooLarge = error => error.status === 413
 
@@ -826,7 +826,7 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
   const messages = local ? [
     {
       role: 'system',
-      content: withAgentSkills('Build a polished, responsive website that follows the user’s brief. Return one complete HTML document with inline CSS and vanilla JavaScript, from <!DOCTYPE html> through </html>. Use semantic markup, purposeful typography, and consistent spacing. Build requested views and working interactions, including empty states and form feedback where relevant. Use fragment links only for existing targets. Keep the code compact and finish the entire document. Do not add commentary, Markdown fences, external libraries, or code comments.', 'build', prompt, { compact: true })
+      content: withAgentSkills('Build the requested responsive site. Follow the user’s exact style and content. Use one page unless the task needs more. Return one complete HTML document with inline CSS and vanilla JavaScript, from <!DOCTYPE html> through </html>. Use semantic markup, visible focus, and a subject-specific visual using CSS or inline SVG when appropriate. Build requested views and working interactions, including empty states and form feedback where relevant. Use fragment links only for existing targets. Use readable indented lines. Avoid invented claims and dead controls. Do not add commentary, Markdown fences, external libraries, or code comments.', 'build', prompt, { compact: true })
     },
     { role: 'user', content: prompt }
   ] : buildMessages(history, prompt, design, notes.context, siteKit)
