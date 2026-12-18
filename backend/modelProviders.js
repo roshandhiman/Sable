@@ -235,7 +235,6 @@ export async function isBazaarLinkModelAvailable(id) {
 }
 
 const geminiLiteId = 'gemini-flash-lite'
-const retiredGeminiIds = new Set(['gemini-hydrogen', 'gemini-flash'])
 
 const providers = [
   openaiProvider(
@@ -265,31 +264,37 @@ export const localModelId = ollama.id
 export const localModel = { id: ollama.id, label: ollama.label }
 
 const providersById = new Map(providers.map(provider => [provider.id, provider]))
-const planningOrder = [geminiLiteId, 'openrouter-nemotron', 'groq-gpt120b', bazaarLinkAutoId]
-const roleOrder = {
-  plan: planningOrder,
-  build: [geminiLiteId, 'openrouter-nemotron', 'groq-gpt120b', bazaarLinkAutoId],
-  review: planningOrder
+// These routes completed the streaming HTML check. Keep the larger Groq model as the first fallback.
+const readyModelIds = ['groq-qwen', 'groq-gpt120b', 'groq-gpt20b']
+const cooldowns = new Map()
+
+function isReady(provider, unavailable) {
+  return Boolean(process.env[provider.keyEnv]?.trim()) &&
+    !unavailable.has(provider.keyEnv) && !unavailable.has(provider.id) &&
+    (cooldowns.get(provider.id) || 0) <= Date.now() &&
+    (cooldowns.get(provider.keyEnv) || 0) <= Date.now()
 }
 
 export function listModels() {
-  const models = providers.filter(provider => Boolean(process.env[provider.keyEnv]?.trim()))
-  if (process.env[bazaarLinkKey]?.trim()) models.push(...bazaarLinkCatalog.values())
+  const unavailable = new Set()
+  const models = readyModelIds.map(id => providersById.get(id)).filter(provider => isReady(provider, unavailable))
   return [{ id: 'auto-free', label: 'Auto (Free)' }, ...models.map(({ id, label }) => ({ id, label }))]
 }
 
 export function providerOrder(selectedId, role, unavailable) {
   if (selectedId === localModelId) return unavailable.has(localModelId) ? [] : [ollama]
-  const preferred = [retiredGeminiIds.has(selectedId) ? geminiLiteId : selectedId, ...roleOrder[role]]
-  const ordered = [...new Set([...preferred, ...providersById.keys()])]
-  return ordered.map(id => providersById.get(id) || bazaarLinkCatalog.get(id)).filter(provider =>
-    provider && process.env[provider.keyEnv]?.trim() && !unavailable.has(provider.id) && !unavailable.has(provider.keyEnv) &&
-    (!provider.explicitOnly || provider.id === selectedId)
-  )
+  const preferred = readyModelIds.includes(selectedId) ? [selectedId, ...readyModelIds] : readyModelIds
+  return [...new Set(preferred)].map(id => providersById.get(id)).filter(provider => isReady(provider, unavailable))
 }
 
 export function recordProviderFailure(provider, error, unavailable) {
-  if ([401, 402].includes(error.status) && provider.keyEnv) unavailable.add(provider.keyEnv)
+  if ([401, 402].includes(error.status) && provider.keyEnv) {
+    unavailable.add(provider.keyEnv)
+    cooldowns.set(provider.keyEnv, Date.now() + 120000)
+  }
+  if ([403, 404, 429].includes(error.status) || error.status >= 500 || error.code === 'provider_stalled') {
+    cooldowns.set(provider.id, Date.now() + (error.status === 429 ? 60000 : 20000))
+  }
 
   if ([401, 402, 403, 404, 429].includes(error.status) || error.code === 'provider_region_unavailable' ||
       (provider.id === bazaarLinkAutoId && error.status >= 500)) unavailable.add(provider.id)

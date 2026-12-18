@@ -8,7 +8,7 @@ dotenv.config({ path: path.join(__dirname, '../.env') })
 
 import express from 'express'
 import cors from 'cors'
-import { isBazaarLinkModelAvailable, listModels, localModel, localModelId, refreshBazaarLinkCatalog } from './modelProviders.js'
+import { isBazaarLinkModelAvailable, listModels, localModelId } from './modelProviders.js'
 import { generate, generateStream } from './ai.js'
 import { githubSession, githubLogin, githubCallback, githubLogout, githubUser, githubRepos, githubPush } from './github.js'
 import { getPublishedWork, publishWork } from './publish.js'
@@ -32,10 +32,8 @@ function allowsLocalModel(req) {
   }
 }
 
-const handleModels = async (req, res) => {
-  await refreshBazaarLinkCatalog()
-  const modelList = listModels()
-  res.set('Cache-Control', 'no-store').json(allowsLocalModel(req) ? [...modelList, localModel] : modelList)
+const handleModels = (_req, res) => {
+  res.set('Cache-Control', 'no-store').json(listModels())
 }
 
 const handleGenerate = async (req, res) => {
