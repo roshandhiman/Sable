@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afterburn 86 — Pixel Racer</title>
+<style>
+:root{--bg:#100f19;--panel:#1b1930;--rule:#403b58;--mint:#80f4ca;--peach:#ffaf8e;--fg:#f5efdc;--soft:#bbb3cf}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 monospace}.shell{width:min(1160px,calc(100% - 28px));margin:auto;padding:15px 0 25px}.bar,.group,.stats{display:flex;align-items:center;justify-content:space-between;gap:10px}.brand{font-weight:900;letter-spacing:.12em}.brand b{color:var(--mint)}.pill{padding:6px 9px;border:1px solid var(--rule);color:var(--soft)}h1{font:1000 clamp(3rem,8vw,6.5rem)/.88 Arial Black,Arial,sans-serif;letter-spacing:-.105em;margin:14px 0 11px;color:var(--fg);text-transform:uppercase}h1 i{font-style:normal;color:var(--peach)}.sub{color:var(--soft);margin:0 0 15px}.cabinet{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px}.screen{position:relative;border:2px solid #706181;background:#140d26;box-shadow:5px 5px #09080d;overflow:hidden;aspect-ratio:16/9;align-self:start}.screen canvas{display:block;width:100%;height:100%;image-rendering:pixelated}.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 3px,#14082717 3px 4px)}.menu{position:absolute;inset:0;z-index:1;display:grid;place-content:center;background:#10091ba0;text-align:center;padding:10px}.menu[hidden]{display:none}.menu h2{font:900 clamp(1.7rem,5vw,3.8rem)/.9 Arial Black,Arial,sans-serif;letter-spacing:-.085em;margin:0 0 12px}.menu p{margin:0 0 12px}.start,.control{border:1px solid var(--mint);background:var(--mint);color:#151522;padding:10px 13px;cursor:pointer;font:900 14px monospace;box-shadow:3px 3px #0c0a12}.start:hover{background:#d4ffed}.control{background:var(--panel);color:var(--fg);touch-action:none;border-color:var(--rule)}.control:active{background:var(--mint);color:#151522}.telemetry{background:var(--panel);border:1px solid var(--rule);padding:12px;align-self:start}.stat{padding:9px 0;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;gap:7px}.stat strong{color:var(--mint)}.telemetry h2{margin:0;font-size:1rem;color:var(--peach)}.telemetry p{color:var(--soft);margin:12px 0 0}.controls{display:flex;gap:7px;margin-top:13px;flex-wrap:wrap}.control{min-width:42px}.legend{color:var(--soft);margin:11px 0 0}.speed{position:absolute;top:12px;left:12px;z-index:1;background:#110d22c9;padding:5px 8px;color:var(--mint);font-weight:bold}button:focus-visible{outline:2px solid var(--peach);outline-offset:3px}@media(max-width:720px){.cabinet{grid-template-columns:1fr}.telemetry{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.telemetry h2,.telemetry p{display:none}.stat{display:grid}.shell{width:calc(100% - 22px)}}@media(max-width:450px){.menu p{display:none}.start{padding:7px 9px}}
+</style>
+</head>
+<body>
+<main class="shell">
+<header class="bar"><div class="brand"><b>▰</b> NIGHTSHIFT ARCADE</div><button class="control" type="button" id="pause">Pause</button></header>
+<h1>Afterburn <i>86</i></h1><p class="sub">A pixel racer through the neon foothills.</p>
+<div class="cabinet"><section class="screen" aria-label="Racing game"><canvas id="track" width="480" height="270" aria-label="Perspective racing track"></canvas><div class="speed" id="speed">0 KM/H</div><div class="menu" id="menu"><h2 id="menu-title">Night Run</h2><p id="menu-detail">Dodge traffic and reach the finish line.</p><button class="start" id="start" type="button">Start race ↵</button></div></section><aside class="telemetry"><h2>TELEMETRY</h2><div class="stat"><span>Distance</span><strong id="distance">0 / 1600 m</strong></div><div class="stat"><span>Time</span><strong id="time">0.0 s</strong></div><div class="stat"><span>Best</span><strong id="best">—</strong></div><p>Hold accelerate and steer around traffic. Brake early on bends.</p></aside></div>
+<div class="controls" aria-label="Touch controls"><button class="control" data-key="left" aria-label="Steer left">◀</button><button class="control" data-key="right" aria-label="Steer right">▶</button><button class="control" data-key="up">Accelerate</button><button class="control" data-key="down">Brake</button></div><p class="legend">Arrow keys or WASD to drive · P to pause</p>
+</main>
+<script>
+const canvas = document.getElementById('track');
+const ctx = canvas.getContext('2d');
+const menu = document.getElementById('menu');
+const menuTitle = document.getElementById('menu-title');
+const detail = document.getElementById('menu-detail');
+const start = document.getElementById('start');
+const pause = document.getElementById('pause');
+const distanceLabel = document.getElementById('distance');
+const timeLabel = document.getElementById('time');
+const bestLabel = document.getElementById('best');
+const speedLabel = document.getElementById('speed');
+const keys = new Set();
+const lanes = [-0.62, 0, 0.62];
+const courseLength = 1600;
+const traffic = Array.from({length:25}, (_,i) => ({z:75+i*57+(i%3)*6,lane:lanes[(i*7+Math.floor(i/3))%3],color:i%2?'#ff907d':'#a9a3ff'}));
+const aliases = {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'};
+let distance = 0, speed = 0, player = 0, time = 0, hit = 0, best = 0;
+let state = 'ready', last = 0;
+try { best = Number(localStorage.getItem('afterburn86-best')) || 0; } catch {}
+function rectangle(x,y,w,h,color) { ctx.fillStyle=color; ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h)); }
+function polygon(points,color) {
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  for (const point of points.slice(1)) ctx.lineTo(...point);
+  ctx.closePath();
+  ctx.fill();
+}
+function bend(z) { return Math.sin(z * .009) * 0.74 + Math.sin(z * .019) * .2; }
+function perspective(t) {
+  const curve = bend(distance + (1-t)*170) - bend(distance);
+  return {center:240 + curve*210*(1-t) - player*43*t,half:8+188*t*t,y:100+170*t};
+}
+function paintSky() {
+  rectangle(0,0,480,270,'#281940');
+  rectangle(0,30,480,25,'#382049');
+  rectangle(0,55,480,30,'#552a55');
+  rectangle(0,85,480,18,'#723959');
+  for (let i=0;i<32;i++) rectangle((i*79+23)%470,7+(i*43)%73,i%5===0?2:1,1,'#d9a8ce');
+  for (let y=-22;y<=22;y+=3) {
+    const half=Math.sqrt(Math.max(0,23*23-y*y));
+    rectangle(347-half,63+y,half*2, y>4?1:3, '#ffad8e');
+  }
+  polygon([[0,92],[38,63],[63,78],[120,42],[176,89],[215,69],[257,96],[312,74],[362,92],[410,60],[458,84],[480,78],[480,112],[0,112]],'#302140');
+  polygon([[0,100],[49,84],[94,98],[140,79],[190,101],[256,91],[309,106],[359,85],[410,104],[453,90],[480,102],[480,114],[0,114]],'#201937');
+}
+function paintRoad() {
+  for (let i=0;i<85;i++) {
+    const t=i/85, j=(i+1)/85;
+    const a=perspective(t), b=perspective(j);
+    const stripe=Math.floor(distance/6+(1/Math.max(.05,t))*3)%2===0;
+    rectangle(0,a.y,480,3,stripe?'#49334e':'#3c2b46');
+    const width1=a.half+5*t, width2=b.half+5*j;
+    polygon([[a.center-width1,a.y],[a.center+width1,a.y],[b.center+width2,b.y+1],[b.center-width2,b.y+1]],stripe?'#ffa78c':'#7561a1');
+    polygon([[a.center-a.half,a.y],[a.center+a.half,a.y],[b.center+b.half,b.y+1],[b.center-b.half,b.y+1]],stripe?'#29273c':'#2e2b44');
+    if(stripe && t>.12) for(const lane of [-.33,.33]) {
+      rectangle(a.center+a.half*lane,a.y,Math.max(1,t*2.7),2,'#e1c2cf');
+    }
+  }
+  for (let i=0;i<14;i++) {
+    const gap=i*12+12-distance%12, t=1-gap/180;
+    if (t<0||t>1) continue;
+    const position=perspective(t), height=3+t*17;
+    for (const side of [-1,1]) {
+      const x=position.center+side*(position.half+11+t*17);
+      rectangle(x,position.y-height,1+t*2,height,'#63507d');
+      rectangle(x-1,position.y-height,2+t*4,1+t*2,side>0?'#7ff1c4':'#ffc18f');
+    }
+  }
+}
+function car(x,y,scale,color,playerCar=false) {
+  const w=44*scale,h=23*scale, left=x-w/2, top=y-h;
+  rectangle(left,y-3*scale,w,5*scale,'#141123');
+  polygon([[left,top+h*.36],[left+w*.17,top+h*.12],[left+w*.29,top],[left+w*.71,top],[left+w*.83,top+h*.12],[left+w,top+h*.36],[left+w,y],[left,y]],color);
+  polygon([[left+w*.21,top+h*.37],[left+w*.34,top+h*.13],[left+w*.66,top+h*.13],[left+w*.79,top+h*.37]],'#332249');
+  rectangle(left+w*.10,top+h*.59,w*.8,h*.23,'#502c50');
+  rectangle(left+w*.12,top+h*.61,w*.2,h*.11,'#ffe3a3');
+  rectangle(left+w*.68,top+h*.61,w*.2,h*.11,'#ffe3a3');
+  if (playerCar) rectangle(left+w*.43,top+h*.78,w*.14,h*.09,'#fef4d4');
+}
+function draw() {
+  paintSky(); paintRoad();
+  for (let i=traffic.length-1;i>=0;i--) {
+    const item=traffic[i], gap=item.z-distance;
+    if (gap<0 || gap>175) continue;
+    const t=1-gap/175, p=perspective(t);
+    car(p.center+item.lane*p.half,p.y, .14+t*t*.77,item.color);
+  }
+  car(240+player*86,247,1.35,hit>0?'#ffd6a6':'#83f2c6',true);
+}
+function update(dt) {
+  const up=keys.has('up'), down=keys.has('down');
+  speed=Math.max(0,Math.min(52,speed+(up?22: -7)*dt-(down?43:0)*dt));
+  const steering=Number(keys.has('right'))-Number(keys.has('left'));
+  player=Math.max(-1.2,Math.min(1.2,player+steering*dt*(.65+speed/33)-bend(distance)*dt*speed/230));
+  if (Math.abs(player)>.99) speed=Math.max(0,speed-20*dt);
+  distance=Math.min(courseLength,distance+speed*dt);time+=dt;hit=Math.max(0,hit-dt);
+  if (hit===0 && traffic.some(car => Math.abs(car.z-distance)<3 && Math.abs(car.lane-player)<.21 && speed>9)) {
+    speed*=.3;hit=.75;
+  }
+  if (distance>=courseLength) {
+    if (!best || time<best) {
+      best=time;
+      try { localStorage.setItem('afterburn86-best',String(best)); } catch {}
+    }
+    setState('finish');
+  }
+}
+function setState(next) {
+  state=next;
+  menu.hidden=next==='playing';
+  pause.disabled=next==='ready'||next==='finish';
+  menuTitle.textContent=next==='paused'?'Paused':next==='finish'?'Finish line':'Night Run';
+  detail.textContent=next==='finish'?'Race time: '+time.toFixed(1)+' s':next==='paused'?'Resume when you are ready.':'Dodge traffic and reach the finish line.';
+  start.textContent=next==='paused'?'Resume race ↵':next==='finish'?'Race again ↵':'Start race ↵';
+}
+function play() {
+  if (state==='ready'||state==='finish') { distance=0;speed=0;player=0;time=0;hit=0; }
+  setState('playing');
+}
+function togglePause() { if(state==='playing') setState('paused'); else if(state==='paused') play(); }
+start.addEventListener('click',play);
+pause.addEventListener('click',togglePause);
+window.addEventListener('keydown',event=>{
+  if (event.key.toLowerCase()==='p') { if(!event.repeat) togglePause(); return; }
+  if (event.key==='Enter'&&state!=='playing'&&event.target.tagName!=='BUTTON') { play(); return; }
+  if (!aliases[event.key]) return;
+  event.preventDefault();keys.add(aliases[event.key]);
+});
+window.addEventListener('keyup',event=>keys.delete(aliases[event.key]));
+window.addEventListener('blur',()=>{keys.clear();if(state==='playing')setState('paused');});
+for(const button of document.querySelectorAll('[data-key]')) {
+  const key=button.dataset.key;
+  button.addEventListener('pointerdown',event=>{event.preventDefault();button.setPointerCapture(event.pointerId);keys.add(key);});
+  for(const type of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(type,()=>keys.delete(key));
+}
+function frame(timestamp) {
+  const elapsed=Math.min((timestamp-last)/1000,.034);last=timestamp;
+  if(state==='playing')update(elapsed);
+  draw();
+  distanceLabel.textContent=Math.floor(distance)+' / '+courseLength+' m';
+  timeLabel.textContent=time.toFixed(1)+' s';
+  speedLabel.textContent=Math.round(speed*3.6)+' KM/H';
+  bestLabel.textContent=best?best.toFixed(1)+' s':'—';
+  requestAnimationFrame(frame);
+}
+setState('ready');
+requestAnimationFrame(frame);
+</script></body></html>
