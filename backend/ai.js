@@ -391,7 +391,7 @@ function buildMessages(history, prompt, design, research, siteKit) {
 
 async function* streamThinkAndDesign(selectedId, history, prompt, unavailable, signal) {
   const order = providerOrder(selectedId, 'plan', unavailable).slice(0, 2)
-  const planDeadline = AbortSignal.timeout(18000)
+  const planDeadline = AbortSignal.timeout(9000)
   const historySummary = (history || [])
     .filter(m => m.role === 'user')
     .map(m => m.content)
@@ -409,7 +409,7 @@ async function* streamThinkAndDesign(selectedId, history, prompt, unavailable, s
     signal?.throwIfAborted()
     if (planDeadline.aborted) break
     if (unavailable.has(provider.keyEnv)) continue
-    const attempt = AbortSignal.any([planDeadline, AbortSignal.timeout(10000), ...(signal ? [signal] : [])])
+    const attempt = AbortSignal.any([planDeadline, AbortSignal.timeout(4500), ...(signal ? [signal] : [])])
 
     try {
       yield { type: 'provider_try', stage: 'design', provider: provider.label }
@@ -517,7 +517,7 @@ async function repairDraft(provider, currentHtml, error, prompt, signal) {
     { role: 'system', content: 'Repair the existing HTML draft with the smallest exact replacements. Inspect the reported syntax error and the surrounding code. Restore an interrupted string, object, function, or script using the original brief and identifiers. Preserve unrelated behavior, layout, and styling. Do not rewrite the page or remove working features. Return only JSON with an edits array. Each edit must contain find (verbatim, unique source) and replace. Use only source shown in the excerpts. No code comments.' },
     { role: 'user', content: 'Original request:\n' + String(prompt).slice(0, 1800) + '\n\nValidation error:\n' + error.message + '\n\nSource:\n' + snippet }
   ]
-  const timeout = AbortSignal.timeout(36000)
+  const timeout = AbortSignal.timeout(12000)
   const repairSignal = AbortSignal.any([timeout, ...(signal ? [signal] : [])])
   const response = await provider.fn(messages, repairSignal, 3000)
   repairSignal.throwIfAborted()
@@ -616,11 +616,11 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
           ].filter(Boolean).join('\n\n') }
         ]
         try {
-          let response = ''
-          const timeout = AbortSignal.timeout(provider.id === localModelId ? 180000 : 35000)
+          const timeout = AbortSignal.timeout(provider.id === localModelId ? 180000 : 22000)
           const editSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
           const outputLimit = compact ? (provider.id === localModelId ? 1800 : 4096) : undefined
-          for await (const delta of provider.stream(messages, editSignal, outputLimit)) response += delta
+          let response = ''
+          for await (const delta of streamWithIdleTimeout(provider, messages, editSignal, outputLimit)) response += delta
           editedHtml = applyPageEdits(currentHtml, response)
           break
         } catch (error) {
@@ -727,6 +727,32 @@ async function* streamPreparedWebsite(website, prompt, signal, draft = '') {
   yield { type: 'done', provider: 'Sable', html: checked, summary: writeBuildReport(design, false, false) }
 }
 
+async function* streamWithIdleTimeout(provider, messages, signal, outputLimit) {
+  const local = provider.id === localModelId
+  const idle = new AbortController()
+  const streamSignal = AbortSignal.any([idle.signal, ...(signal ? [signal] : [])])
+  let timer
+  const reset = duration => {
+    clearTimeout(timer)
+    timer = setTimeout(() => idle.abort(Object.assign(new Error('The model stopped sending output.'), {
+      code: 'provider_stalled'
+    })), duration)
+  }
+  reset(local ? 90000 : 8500)
+  try {
+    for await (const chunk of provider.stream(messages, streamSignal, outputLimit)) {
+      if (!chunk) continue
+      reset(local ? 90000 : 11000)
+      yield chunk
+    }
+  } catch (error) {
+    signal?.throwIfAborted()
+    throw idle.signal.reason || error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function* generateStream(selectedId, history, prompt, signal, currentHtml, resumeDraft) {
   signal?.throwIfAborted()
   const designing = currentHtml === undefined
@@ -822,8 +848,6 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
     let streamedCode = false
     let reviewing = false
     let rawHtml = checkpoint
-    let idleTimer
-    const idle = new AbortController()
     try {
       let generated
       if (!repairCandidate) {
@@ -837,18 +861,8 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
           : generationError
             ? [...messages, { role: 'user', content: `The previous output failed validation. Address this issue in the new output: ${generationError}` }]
             : messages
-        const resetIdle = () => {
-          clearTimeout(idleTimer)
-          idleTimer = setTimeout(() => idle.abort(new Error('The model stopped sending code.')), local ? 90000 : streamedCode ? 30000 : 25000)
-        }
-        const buildSignal = AbortSignal.any([idle.signal, AbortSignal.timeout(local ? 240000 : 120000), ...(signal ? [signal] : [])])
-        resetIdle()
-        const stream = (async function* () {
-          for await (const chunk of provider.stream(attemptMessages, buildSignal)) {
-            resetIdle()
-            yield chunk
-          }
-        })()
+        const buildSignal = AbortSignal.any([AbortSignal.timeout(local ? 240000 : 95000), ...(signal ? [signal] : [])])
+        const stream = streamWithIdleTimeout(provider, attemptMessages, buildSignal)
         const chunks = checkpoint ? continuationDeltas(stream, checkpoint) : stream
         try {
           for await (const chunk of chunks) {
@@ -867,7 +881,6 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
           if (!streamedCode || !/<\/html>/i.test(rawHtml)) throw error
           recordProviderFailure(provider, error, unavailable)
         }
-        clearTimeout(idleTimer)
         if (!streamedCode) throw new Error('The model returned no new code.')
         reviewing = true
         yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking links, script syntax, and layout.' }
@@ -940,11 +953,9 @@ export async function* generateStream(selectedId, history, prompt, signal, curre
         type: 'agent',
         agent: 'build',
         status: 'retry',
-        detail: repairCandidate ? 'Draft retained. Switching models to repair it.' : checkpoint ? 'Draft retained. Switching models to continue.' : 'Trying the next model.'
+        detail: repairCandidate ? 'Draft retained. Switching models to repair it.' : checkpoint ? 'Switching models automatically and continuing the saved code.' : 'Switching models automatically using the same request.'
       }
       console.log('Stream failed: ' + provider.label + ' — ' + e.message)
-    } finally {
-      clearTimeout(idleTimer)
     }
   }
 
