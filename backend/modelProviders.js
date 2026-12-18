@@ -235,6 +235,7 @@ export async function isBazaarLinkModelAvailable(id) {
 }
 
 const geminiLiteId = 'gemini-flash-lite'
+const gemini31LiteId = 'gemini-3.1-flash-lite'
 
 const providers = [
   openaiProvider(
@@ -245,6 +246,7 @@ const providers = [
     sarvamModelId, 'DeepSeek V4.1 Flash (Sarvam)', sarvam, 'SARVAM_API_KEY',
     'deepseekv4.1-flash-1017', { explicitOnly: true }
   ),
+  geminiProvider(gemini31LiteId, 'Gemini 3.1 Flash-Lite', gemini31LiteId, 'MINIMAL'),
   geminiProvider(geminiLiteId, 'Gemini 3.5 Flash-Lite', 'gemini-3.5-flash-lite', 'MINIMAL'),
   openaiProvider(
     'openrouter-nemotron', 'Nemotron 3 Ultra 550B (Free)', openRouter, 'OPENROUTER_KEY',
@@ -265,7 +267,9 @@ export const localModel = { id: ollama.id, label: ollama.label }
 
 const providersById = new Map(providers.map(provider => [provider.id, provider]))
 // These routes completed the streaming HTML check. Keep the larger Groq model as the first fallback.
-const readyModelIds = ['groq-gpt20b', 'groq-gpt120b']
+const readyModelIds = [geminiLiteId, 'groq-gpt120b', gemini31LiteId, 'groq-gpt20b']
+// Slow routes can be selected explicitly without delaying Auto builds.
+const selectableModelIds = [...readyModelIds, 'openrouter-nemotron']
 const cooldowns = new Map()
 
 function isReady(provider, unavailable) {
@@ -277,13 +281,13 @@ function isReady(provider, unavailable) {
 
 export function listModels() {
   const unavailable = new Set()
-  const models = readyModelIds.map(id => providersById.get(id)).filter(provider => isReady(provider, unavailable))
+  const models = selectableModelIds.map(id => providersById.get(id)).filter(provider => isReady(provider, unavailable))
   return [{ id: 'auto-free', label: 'Auto (Free)' }, ...models.map(({ id, label }) => ({ id, label }))]
 }
 
 export function providerOrder(selectedId, role, unavailable) {
   if (selectedId === localModelId) return unavailable.has(localModelId) ? [] : [ollama]
-  const preferred = readyModelIds.includes(selectedId) ? [selectedId, ...readyModelIds] : readyModelIds
+  const preferred = selectableModelIds.includes(selectedId) ? [selectedId, ...readyModelIds] : readyModelIds
   return [...new Set(preferred)].map(id => providersById.get(id)).filter(provider => isReady(provider, unavailable))
 }
 
