@@ -34,3 +34,15 @@ test('cached links are scoped to the owner, project and version', async t => {
   }
   assert.equal(fetch.mock.callCount(), 4)
 })
+
+test('a failed publish can be retried after reopening Share', async t => {
+  const draft = { ...page, projectId: 'retry' }
+  let attempts = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++attempts === 1) return Response.json({ error: 'offline' }, { status: 503 })
+    return Response.json({ url })
+  })
+  await assert.rejects(shareLink(draft, true), /offline/)
+  assert.equal(await shareLink(draft, true), url)
+  assert.equal(attempts, 2)
+})
