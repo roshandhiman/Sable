@@ -280,6 +280,7 @@ export default function ConstellationGrid() {
 
       <div style={{ position: 'relative', zIndex: 10, display: 'flex', height: '100%', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0 1rem', color: isDarkMode ? '#fff' : '#0f172a' }}>
         <div style={{ pointerEvents: 'none' }}>
+          <img src="/favicon.svg" alt="" style={{ display: 'block', width: 'clamp(36px, 7svh, 76px)', margin: '0 auto 1rem' }} />
           <h1 style={{ fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', fontSize: 'clamp(4rem, 15vw, 13rem)', fontWeight: 900, letterSpacing: '-0.04em', textTransform: 'uppercase', lineHeight: 1, margin: 0 }}>
             SABLE
           </h1>
