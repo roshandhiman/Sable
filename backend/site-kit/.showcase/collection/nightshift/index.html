@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#141617" />
+    <meta
+      name="description"
+      content="Nightshift makes durable everyday layers and essentials."
+    />
+    <title>Nightshift — Utility after dark</title>
+    <style>
+      :root {
+        --ink: #eef0e7;
+        --muted: #b6c4ba;
+        --paper: #141617;
+        --surface: #202523;
+        --line: #596760;
+        --accent: #dcf692;
+        --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      body:has(dialog[open]) {
+        overflow: hidden;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      :focus-visible {
+        outline: 2px solid #315c42;
+        outline-offset: 4px;
+      }
+      .wrap {
+        width: min(100% - 64px, 1330px);
+        margin-inline: auto;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        background: var(--paper);
+        border-bottom: 1px solid var(--line);
+        z-index: 3;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 34px;
+        min-height: 71px;
+      }
+      .logo {
+        font-size: 29px;
+        line-height: 1;
+        font-weight: 850;
+        letter-spacing: -0.08em;
+      }
+      .nav nav {
+        display: flex;
+        gap: 23px;
+        margin-left: auto;
+        font-size: 14px;
+      }
+      .nav nav a:hover,
+      footer a:hover {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .button {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        padding: 10px 15px;
+        background: var(--ink);
+        color: var(--surface);
+        border: 1px solid var(--ink);
+        font-weight: 700;
+        font-size: 14px;
+        transition:
+          background 0.2s,
+          color 0.2s;
+      }
+      .button:hover {
+        background: #34463d;
+      }
+      .ghost {
+        background: transparent;
+        color: var(--ink);
+        border-color: var(--line);
+      }
+      .ghost:hover {
+        background: #dce3d9;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 0.88fr 1.12fr;
+        min-height: 550px;
+        margin-top: 20px;
+        background: #dde5d4;
+        border: 1px solid var(--line);
+      }
+      .hero-content {
+        display: flex;
+        flex-direction: column;
+        align-items: start;
+        justify-content: space-between;
+        min-width: 0;
+        padding: clamp(26px, 4.6vw, 68px);
+      }
+      .mono {
+        margin: 0;
+        color: var(--muted);
+        font: 700 11px/1.4 var(--mono);
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+      }
+      h1 {
+        font-size: clamp(63px, 7.8vw, 132px);
+        line-height: 0.83;
+        letter-spacing: -0.092em;
+        margin: 24px 0;
+      }
+      .hero-content > p:last-of-type {
+        max-width: 30ch;
+        color: #34463d;
+        margin-bottom: 20px;
+      }
+      .hero-media {
+        margin: 0;
+        position: relative;
+        min-height: 100%;
+        overflow: hidden;
+        background: #36443a;
+      }
+      .hero-media img {
+        position: absolute;
+        inset: 0;
+        object-position: 44% 52%;
+        animation: scale-in 1s ease-out both;
+      }
+      @keyframes scale-in {
+        from {
+          transform: scale(1.04);
+        }
+        to {
+          transform: scale(1);
+        }
+      }
+      .hero-media figcaption {
+        position: absolute;
+        right: 14px;
+        bottom: 14px;
+        background: var(--accent);
+        padding: 7px 10px;
+        font: 700 11px/1.2 var(--mono);
+      }
+      .section {
+        padding-block: clamp(54px, 7.5vw, 100px);
+        scroll-margin-top: 66px;
+      }
+      .collection-head {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 19px;
+      }
+      h2 {
+        font-size: clamp(46px, 6vw, 85px);
+        line-height: 0.94;
+        letter-spacing: -0.085em;
+        margin: 7px 0 0;
+      }
+      .result {
+        font-size: 14px;
+        color: var(--muted);
+        margin: 0 0 1px;
+      }
+      .controls {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        border-top: 1px solid var(--line);
+        padding: 14px 0;
+      }
+      .filters,
+      .query {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .filter {
+        padding: 8px 12px;
+        background: transparent;
+        color: var(--ink);
+        border: 1px solid var(--line);
+        font-size: 14px;
+      }
+      .filter[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--surface);
+        border-color: var(--ink);
+      }
+      input,
+      select {
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        min-height: 40px;
+        padding: 7px 10px;
+        border-radius: 0;
+      }
+      .query input {
+        width: 181px;
+        min-width: 0;
+      }
+      .product-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .product {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .product-photo {
+        display: block;
+        border: 0;
+        padding: 0;
+        aspect-ratio: 4/4.5;
+        overflow: hidden;
+        background: #d5dcd0;
+        position: relative;
+      }
+      .product-photo img {
+        transition: transform 0.5s cubic-bezier(0.2, 0.6, 0.3, 1);
+      }
+      .product-photo:hover img {
+        transform: scale(1.05);
+      }
+      .product-photo span {
+        position: absolute;
+        inset: auto 10px 10px auto;
+        background: var(--surface);
+        color: var(--ink);
+        padding: 6px 9px;
+        font-size: 12px;
+        font-weight: 750;
+      }
+      .product-info {
+        border: 1px solid var(--line);
+        border-top: 0;
+        background: var(--surface);
+        padding: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        gap: 12px;
+        flex: 1;
+      }
+      .product-info h3 {
+        font-size: 17px;
+        line-height: 1.2;
+        margin: 5px 0 0;
+      }
+      .product-info strong {
+        white-space: nowrap;
+        font-size: 15px;
+      }
+      .product-info .mono {
+        font-size: 10px;
+      }
+      .empty {
+        padding: 18px 0;
+        color: var(--muted);
+      }
+      .note {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 25px;
+        align-items: center;
+        border-block: 1px solid var(--line);
+        background: #dce4d8;
+        padding: clamp(32px, 6vw, 78px) max(32px, calc((100vw - 1330px) / 2));
+      }
+      .note p:not(.mono) {
+        max-width: 47ch;
+        margin: 0;
+        color: #384840;
+      }
+      footer {
+        padding: 22px 0;
+      }
+      footer .wrap {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        font-size: 14px;
+      }
+      dialog {
+        color: var(--ink);
+        background: var(--surface);
+        padding: 0;
+        border: 1px solid var(--line);
+        width: min(730px, 100% - 25px);
+        max-height: calc(100% - 25px);
+      }
+      dialog::backdrop {
+        background: #17231bba;
+        backdrop-filter: blur(4px);
+      }
+      .details-layout {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .details-layout > img {
+        min-height: 400px;
+      }
+      .details-copy {
+        padding: 24px;
+        align-self: center;
+      }
+      .details-copy h2 {
+        font-size: clamp(35px, 5vw, 53px);
+        margin: 8px 0;
+      }
+      .details-copy p:not(.mono) {
+        color: var(--muted);
+        margin: 11px 0;
+      }
+      .details-copy label,
+      .checkout label {
+        display: grid;
+        gap: 5px;
+        font-size: 14px;
+        margin: 12px 0;
+      }
+      .close {
+        min-width: 38px;
+        min-height: 38px;
+        background: var(--surface);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        font-size: 18px;
+        cursor: pointer;
+      }
+      #details > .close {
+        position: absolute;
+        right: 10px;
+        top: 10px;
+      }
+      #bag {
+        height: 100%;
+        max-height: 100%;
+        max-width: 100%;
+        width: min(480px, 100%);
+        margin: 0 0 0 auto;
+        padding: 22px;
+        animation: drawer-in 0.24s ease-out both;
+      }
+      @keyframes drawer-in {
+        from {
+          transform: translateX(35px);
+          opacity: 0.5;
+        }
+        to {
+          transform: none;
+          opacity: 1;
+        }
+      }
+      .bag-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .bag-head h2 {
+        font-size: 45px;
+      }
+      .bag-line {
+        display: grid;
+        grid-template-columns: 55px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 11px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .bag-line img {
+        height: 64px;
+      }
+      .bag-line p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .stepper {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .stepper button {
+        min-width: 27px;
+        min-height: 30px;
+        color: var(--ink);
+        background: transparent;
+        border: 1px solid var(--line);
+      }
+      .total {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 17px 0;
+        font-weight: 750;
+      }
+      .checkout {
+        border-top: 1px solid var(--line);
+        margin-top: 16px;
+        padding-top: 6px;
+      }
+      .checkout p,
+      #receipt {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 790px) {
+        .wrap {
+          width: calc(100% - 28px);
+        }
+        .nav {
+          gap: 15px;
+          min-height: 62px;
+        }
+        .nav nav {
+          gap: 12px;
+        }
+        .hero {
+          grid-template-columns: 1fr;
+        }
+        .hero-content {
+          min-height: 340px;
+        }
+        .hero-media {
+          min-height: 320px;
+        }
+        .product-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 9px;
+        }
+        .note {
+          padding-inline: 14px;
+        }
+      }
+      @media (max-width: 475px) {
+        .nav nav {
+          display: none;
+        }
+        .nav .button {
+          margin-left: auto;
+        }
+        .query {
+          width: 100%;
+        }
+        .query input {
+          flex: 1;
+          width: min(100%, 170px);
+        }
+        .product-info {
+          display: block;
+          padding: 9px;
+        }
+        .product-info h3 {
+          margin-bottom: 5px;
+        }
+        .product-photo span {
+          font-size: 11px;
+          inset: auto 5px 5px auto;
+        }
+        .note,
+        .details-layout {
+          grid-template-columns: 1fr;
+        }
+        .details-layout > img {
+          height: 200px;
+          min-height: 0;
+        }
+        .details-copy {
+          padding: 18px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+
+      :root {
+        color-scheme: dark;
+      }
+      .hero {
+        background: #26342c;
+      }
+      .hero-content > p:last-of-type,
+      .note p:not(.mono) {
+        color: #d1ddd2;
+      }
+      .note {
+        background: #23342a;
+      }
+      .hero-media figcaption {
+        color: #171c18;
+      }
+      .button:hover {
+        background: #dcf692;
+        color: #171c18;
+      }
+      .ghost:hover {
+        background: #35463b;
+        color: #f2f9ed;
+      }
+      .product-photo {
+        background: #303832;
+      }
+      :focus-visible {
+        outline-color: #dcf692;
+      }
+    </style>
+  </head>
+  <body>
+    <header id="top">
+      <div class="wrap nav">
+        <a class="logo" href="#top">Nightshift</a>
+        <nav aria-label="Primary"
+          ><a href="#collection">Shop</a><a href="#about">Our approach</a></nav
+        >
+        <button
+          class="button ghost"
+          id="open-bag"
+          type="button"
+          aria-haspopup="dialog"
+          >Bag <span id="bag-count">0</span></button
+        >
+      </div>
+    </header>
+    <main>
+      <section class="hero wrap">
+        <div class="hero-content">
+          <p class="mono">Nightshift / everyday essentials</p>
+          <h1>Get dressed.<br />Go outside.</h1>
+          <p
+            >Dependable layers for the days you put them through. Easy to wear,
+            easy to live in.</p
+          >
+          <a class="button" href="#collection"
+            >Shop the collection <span aria-hidden="true">↘</span></a
+          >
+        </div>
+        <figure class="hero-media"
+          ><img
+            src="https://images.unsplash.com/photo-1445205170230-053b83016050?fit=crop&amp;w=1600&amp;q=75&amp;fm=webp"
+            alt="A collection of everyday clothing and layers"
+            fetchpriority="high"
+          /><figcaption>THE EVERYDAY COLLECTION</figcaption></figure
+        >
+      </section>
+      <section class="wrap section" id="collection">
+        <div class="collection-head"
+          ><div><p class="mono">The collection</p><h2>Everyday gear.</h2></div
+          ><p class="result" id="results" role="status"></p
+        ></div>
+        <div class="controls">
+          <div class="filters" role="group" aria-label="Product category">
+            <button
+              class="filter"
+              type="button"
+              data-category="All"
+              aria-pressed="true"
+              >All</button
+            ><button
+              class="filter"
+              type="button"
+              data-category="Outerwear"
+              aria-pressed="false"
+              >Outerwear</button
+            ><button
+              class="filter"
+              type="button"
+              data-category="Tops"
+              aria-pressed="false"
+              >Tops</button
+            ><button
+              class="filter"
+              type="button"
+              data-category="Bottoms"
+              aria-pressed="false"
+              >Bottoms</button
+            >
+          </div>
+          <div class="query"
+            ><input
+              id="search"
+              type="search"
+              placeholder="Search products"
+              aria-label="Search products"
+            /><select id="sort" aria-label="Sort products"
+              ><option value="featured">Featured</option
+              ><option value="low">Price low to high</option
+              ><option value="high">Price high to low</option></select
+            ></div
+          >
+        </div>
+        <div class="product-grid" id="products"></div>
+      </section>
+      <section class="note" id="about">
+        <div
+          ><p class="mono">Our approach</p><h2>Made for repeat wear.</h2></div
+        >
+        <p
+          >We start with a simple cut and fabric suited to its job. From the
+          first coffee to the last train, these are pieces you can keep reaching
+          for.</p
+        >
+      </section>
+    </main>
+    <footer
+      ><div class="wrap"
+        ><a class="logo" href="#top">Nightshift</a
+        ><a href="#collection">Shop the collection ↑</a></div
+      ></footer
+    >
+    <dialog id="details" aria-labelledby="details-title">
+      <button class="close" type="button" aria-label="Close product details"
+        >×</button
+      >
+      <div class="details-layout">
+        <img id="detail-image" alt="" />
+        <div class="details-copy">
+          <p class="mono" id="detail-category"></p><h2 id="details-title"></h2
+          ><strong id="detail-price"></strong><p id="detail-description"></p>
+          <form id="add-form"
+            ><label
+              >Choose a size
+              <select name="size" required
+                ><option value="">Select a size</option></select
+              ></label
+            ><button class="button" type="submit">Add to bag</button></form
+          >
+        </div>
+      </div>
+    </dialog>
+    <dialog id="bag" aria-labelledby="bag-title">
+      <div class="bag-head"
+        ><h2 id="bag-title">Your bag.</h2
+        ><button class="close" type="button" aria-label="Close shopping bag"
+          >×</button
+        ></div
+      >
+      <div id="bag-items"></div>
+      <div class="total" id="subtotal-row" hidden
+        ><span>Subtotal</span><span id="subtotal"></span
+      ></div>
+      <button
+        class="button"
+        type="button"
+        id="checkout-toggle"
+        aria-expanded="false"
+        aria-controls="checkout"
+        hidden
+        >Demo checkout</button
+      >
+      <form class="checkout" id="checkout" hidden>
+        <label
+          >Email
+          <input
+            type="email"
+            name="email"
+            autocomplete="email"
+            maxlength="120"
+            required
+        /></label>
+        <p>This demo doesn’t collect payment or send an email.</p>
+        <button class="button" type="submit">Place demo order</button>
+      </form>
+      <p id="receipt" role="status" hidden></p>
+    </dialog>
+    <script>
+      const catalog = [
+        {
+          id: "field-jacket",
+          name: "Field Jacket",
+          category: "Outerwear",
+          color: "Olive",
+          price: 118,
+          image:
+            "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?fit=crop&w=760&q=75&fm=webp",
+          position: "50% 53%",
+          sizes: ["S", "M", "L", "XL"],
+          description:
+            "A sturdy midweight layer with room to move and pockets for what you carry daily.",
+        },
+        {
+          id: "daily-tee",
+          name: "Daily Cotton Tee",
+          category: "Tops",
+          color: "Natural",
+          price: 32,
+          image:
+            "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?fit=crop&w=760&q=75&fm=webp",
+          position: "50% 47%",
+          sizes: ["XS", "S", "M", "L", "XL"],
+          description:
+            "Soft cotton jersey with a straight hem, a relaxed shoulder and a substantial rib collar.",
+        },
+        {
+          id: "straight-denim",
+          name: "Straight Denim",
+          category: "Bottoms",
+          color: "Indigo",
+          price: 86,
+          image:
+            "https://images.unsplash.com/photo-1542272604-787c3835535d?fit=crop&w=760&q=75&fm=webp",
+          position: "50% 50%",
+          sizes: ["28", "30", "32", "34", "36"],
+          description:
+            "An easy straight leg in rigid denim that softens with wear.",
+        },
+      ];
+      const money = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 2,
+        minimumFractionDigits: 2,
+      });
+      const grid = document.querySelector("#products");
+      const search = document.querySelector("#search");
+      const sort = document.querySelector("#sort");
+      const results = document.querySelector("#results");
+      const filters = [...document.querySelectorAll(".filter")];
+      const details = document.querySelector("#details");
+      const addForm = document.querySelector("#add-form");
+      const bag = document.querySelector("#bag");
+      const bagItems = document.querySelector("#bag-items");
+      const checkout = document.querySelector("#checkout");
+      const checkoutToggle = document.querySelector("#checkout-toggle");
+      const receipt = document.querySelector("#receipt");
+      const bagCount = document.querySelector("#bag-count");
+      const bagLines = new Map();
+      let activeCategory = "All";
+      let selectedProduct;
+      try {
+        const saved = JSON.parse(
+          localStorage.getItem("nightshift-bag") || "[]",
+        );
+        for (const item of saved) {
+          const product = catalog.find((entry) => entry.id === item.id);
+          if (
+            product?.sizes.includes(item.size) &&
+            Number.isInteger(item.quantity) &&
+            item.quantity > 0 &&
+            item.quantity <= 10
+          ) {
+            bagLines.set(product.id + ":" + item.size, {
+              id: product.id,
+              size: item.size,
+              quantity: item.quantity,
+            });
+          }
+        }
+      } catch {}
+
+      function renderProducts() {
+        const query = search.value.trim().toLowerCase();
+        const products = catalog.filter(
+          (item) =>
+            (activeCategory === "All" || item.category === activeCategory) &&
+            [item.name, item.category, item.color]
+              .join(" ")
+              .toLowerCase()
+              .includes(query),
+        );
+        if (sort.value === "low") products.sort((a, b) => a.price - b.price);
+        if (sort.value === "high") products.sort((a, b) => b.price - a.price);
+        results.textContent =
+          products.length + (products.length === 1 ? " product" : " products");
+        grid.innerHTML =
+          products
+            .map(
+              (item) =>
+                '<article class="product"><button class="product-photo" data-product="' +
+                item.id +
+                '" type="button" aria-label="View ' +
+                item.name +
+                '"><img src="' +
+                item.image +
+                '" style="object-position:' +
+                item.position +
+                '" alt="" loading="lazy"><span>View item ↗</span></button><div class="product-info"><div><p class="mono">' +
+                item.category +
+                " / " +
+                item.color +
+                "</p><h3>" +
+                item.name +
+                "</h3></div><strong>" +
+                money.format(item.price) +
+                "</strong></div></article>",
+            )
+            .join("") ||
+          '<p class="empty">No matching products. Try another search or category.</p>';
+      }
+      function openProduct(product) {
+        selectedProduct = product;
+        const image = document.querySelector("#detail-image");
+        image.src = product.image;
+        image.alt = product.name + " in " + product.color;
+        image.style.objectPosition = product.position;
+        document.querySelector("#detail-category").textContent =
+          product.category + " / " + product.color;
+        document.querySelector("#details-title").textContent = product.name;
+        document.querySelector("#detail-price").textContent = money.format(
+          product.price,
+        );
+        document.querySelector("#detail-description").textContent =
+          product.description;
+        const sizes = addForm.elements.size;
+        sizes.replaceChildren(
+          new Option("Select a size", ""),
+          ...product.sizes.map((size) => new Option(size, size)),
+        );
+        sizes.value = "";
+        sizes.setCustomValidity("");
+        details.showModal();
+      }
+      function renderBag() {
+        let count = 0;
+        let total = 0;
+        bagItems.innerHTML = [...bagLines]
+          .map(([key, item]) => {
+            const product = catalog.find((entry) => entry.id === item.id);
+            total += product.price * item.quantity;
+            count += item.quantity;
+            return (
+              '<div class="bag-line"><img src="' +
+              product.image +
+              '" alt=""><div><strong>' +
+              product.name +
+              "</strong><p>Size " +
+              item.size +
+              " · " +
+              money.format(product.price * item.quantity) +
+              '</p></div><div class="stepper"><button type="button" data-key="' +
+              key +
+              '" data-step="-1" aria-label="Remove one ' +
+              product.name +
+              '">−</button><span>' +
+              item.quantity +
+              '</span><button type="button" data-key="' +
+              key +
+              '" data-step="1" aria-label="Add one ' +
+              product.name +
+              '"' +
+              (item.quantity === 10 ? " disabled" : "") +
+              ">+</button></div></div>"
+            );
+          })
+          .join("");
+        bagCount.textContent = count;
+        document.querySelector("#subtotal").textContent = money.format(total);
+        document.querySelector("#subtotal-row").hidden = checkoutToggle.hidden =
+          count === 0;
+        if (!count) {
+          if (receipt.hidden)
+            bagItems.innerHTML = '<p class="empty">Your bag is empty.</p>';
+          setCheckout(false);
+        }
+      }
+      function saveBag() {
+        try {
+          localStorage.setItem(
+            "nightshift-bag",
+            JSON.stringify([...bagLines.values()]),
+          );
+        } catch {}
+      }
+      function changeQuantity(id, size, step) {
+        const key = id + ":" + size;
+        const quantity = Math.max(
+          0,
+          Math.min(10, (bagLines.get(key)?.quantity || 0) + step),
+        );
+        if (quantity) bagLines.set(key, { id, size, quantity });
+        else bagLines.delete(key);
+        receipt.hidden = true;
+        saveBag();
+        renderBag();
+      }
+      function setCheckout(open) {
+        checkout.hidden = !open;
+        checkoutToggle.setAttribute("aria-expanded", String(open));
+      }
+      function openBag() {
+        receipt.hidden = true;
+        renderBag();
+        bag.showModal();
+      }
+      search.addEventListener("input", renderProducts);
+      sort.addEventListener("change", renderProducts);
+      filters.forEach((button) =>
+        button.addEventListener("click", () => {
+          activeCategory = button.dataset.category;
+          filters.forEach((filter) =>
+            filter.setAttribute("aria-pressed", String(filter === button)),
+          );
+          renderProducts();
+        }),
+      );
+      grid.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-product]");
+        if (button)
+          openProduct(
+            catalog.find((item) => item.id === button.dataset.product),
+          );
+      });
+      addForm.elements.size.addEventListener("change", () =>
+        addForm.elements.size.setCustomValidity(""),
+      );
+      addForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const size = addForm.elements.size.value;
+        const key = selectedProduct.id + ":" + size;
+        if (bagLines.get(key)?.quantity === 10) {
+          addForm.elements.size.setCustomValidity(
+            "You can add up to 10 items of this size.",
+          );
+          addForm.elements.size.reportValidity();
+          return;
+        }
+        changeQuantity(selectedProduct.id, size, 1);
+        details.close();
+        openBag();
+      });
+      document.querySelector("#open-bag").addEventListener("click", openBag);
+      for (const modal of [bag, details])
+        modal
+          .querySelector(".close")
+          .addEventListener("click", () => modal.close());
+      bagItems.addEventListener("click", (event) => {
+        const control = event.target.closest("[data-step]");
+        if (!control) return;
+        const { key, step } = control.dataset;
+        const item = bagLines.get(key);
+        changeQuantity(item.id, item.size, Number(step));
+        (
+          bagItems.querySelector(
+            '[data-key="' + key + '"][data-step="' + step + '"]:enabled',
+          ) ||
+          bagItems.querySelector("button:enabled") ||
+          bag.querySelector(".close")
+        ).focus();
+      });
+      checkoutToggle.addEventListener("click", () => {
+        const open = checkout.hidden;
+        setCheckout(open);
+        if (open) checkout.elements.email.focus();
+      });
+      checkout.addEventListener("submit", (event) => {
+        event.preventDefault();
+        bagLines.clear();
+        saveBag();
+        receipt.textContent =
+          "Demo order confirmed. Thanks for trying Nightshift.";
+        receipt.hidden = false;
+        renderBag();
+        checkout.reset();
+        bag.querySelector(".close").focus();
+      });
+      renderProducts();
+      renderBag();
+    </script>
+  </body>
+</html>

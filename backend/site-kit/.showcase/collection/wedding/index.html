@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mira & Dev — Wedding Invitation</title>
+    <style>
+      :root {
+        --bg: #fff0da;
+        --ink: #261b29;
+        --surface: #fff8ed;
+        --line: #261b29;
+        --accent: #ffb8d1;
+        --muted: #6a4c62;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      a {
+        color: inherit;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button,
+      .button {
+        display: inline-block;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--accent);
+        color: var(--button-ink, #101014);
+        padding: 0.7rem 1rem;
+        border-radius: 0.55rem;
+        font-weight: 750;
+        text-decoration: none;
+      }
+      button:hover,
+      .button:hover {
+        filter: brightness(0.9);
+      }
+      :focus-visible {
+        outline: 3px solid var(--focus, var(--accent));
+        outline-offset: 4px;
+      }
+      .shell {
+        width: min(1120px, calc(100% - 2.5rem));
+        margin-inline: auto;
+      }
+      header,
+      nav,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+        padding: 1.4rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+      nav a {
+        text-underline-offset: 0.3em;
+      }
+      main {
+        padding-block: 1.5rem 3rem;
+      }
+      .hero {
+        padding: clamp(3rem, 9vw, 7rem) 0 2.5rem;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 0.75rem;
+      }
+      h1 {
+        font-size: clamp(2.8rem, 8vw, 7rem);
+        line-height: 0.96;
+        letter-spacing: -0.065em;
+      }
+      h2 {
+        font-size: clamp(1.55rem, 4vw, 2.45rem);
+        line-height: 1.13;
+        letter-spacing: -0.04em;
+      }
+      p {
+        max-width: 65ch;
+      }
+      section + section {
+        margin-top: 2rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 1rem;
+      }
+      .card {
+        padding: 1.2rem;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 0.8rem;
+      }
+      .label {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      form {
+        display: grid;
+        gap: 0.8rem;
+      }
+      label {
+        display: grid;
+        gap: 0.3rem;
+      }
+      input,
+      select,
+      textarea {
+        min-width: 0;
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 0.4rem;
+        padding: 0.62rem;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      output {
+        display: block;
+        margin-top: 1rem;
+      }
+      footer {
+        padding-block: 1.4rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+
+      .shell {
+        width: min(33rem, calc(100% - 2rem));
+      }
+      .card {
+        border: 2px solid;
+        box-shadow: 5px 5px var(--line);
+        border-radius: 1.15rem;
+      }
+      .hero {
+        text-align: center;
+        background: #f5d6f6;
+        padding: 2.8rem 1.5rem;
+      }
+      h1 {
+        font:
+          400 clamp(3.7rem, 13vw, 6.2rem) / 0.84 Georgia,
+          serif;
+        letter-spacing: -0.09em;
+      }
+      button {
+        border: 2px solid;
+        box-shadow: 3px 3px var(--line);
+        border-radius: 1.4rem;
+      }
+      .hero .row {
+        justify-content: center;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="shell"
+      ><b>Mira &amp; Dev</b
+      ><button type="button" id="music" aria-pressed="false"
+        >Play music</button
+      ></header
+    >
+    <main class="shell">
+      <section class="card hero"
+        ><p>Wedding invitation</p><h1>Mira<br />&amp; Dev</h1
+        ><p>Come celebrate with us.</p
+        ><div class="row"
+          ><a class="button" href="#day">The day ↓</a
+          ><a class="button" href="#rsvp">RSVP ↗</a></div
+        ></section
+      >
+      <section class="card" id="day"
+        ><h2>The day</h2
+        ><p
+          ><b>◷ Sunday, 7 March 2027</b><br />4:30 PM ceremony · 7:00 PM
+          dinner</p
+        ><p
+          ><b>⌖ The Courtyard</b><br />Sample venue for this invitation.</p
+        ></section
+      >
+      <section class="card" id="rsvp"
+        ><h2>Save your response</h2
+        ><p class="label">Sample invitation. Responses stay on this device.</p
+        ><form id="rsvp-form"
+          ><label>Your name<input name="guest" required maxlength="70" /></label
+          ><label
+            >Will you join us?<select name="answer"
+              ><option>Joyfully accepts</option
+              ><option>Regretfully declines</option></select
+            ></label
+          ><button type="submit">Save RSVP</button></form
+        ><output id="saved" role="status"></output
+      ></section>
+    </main>
+    <footer class="shell">A sample celebration · Mira &amp; Dev</footer>
+
+    <script>
+      const melody = [
+        60, 64, 67, 74, 62, 65, 69, 72, 59, 62, 67, 71, 60, 64, 67, 72,
+      ];
+      const beat = 330;
+      const instrument = "triangle";
+
+      let audio;
+      let soundtrack;
+      let step = 0;
+
+      function tone(note, seconds, type, volume) {
+        if (!audio || audio.state !== "running") return;
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        const now = audio.currentTime;
+        oscillator.type = type;
+        oscillator.frequency.value = 440 * 2 ** ((note - 69) / 12);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + seconds);
+        oscillator.connect(gain).connect(audio.destination);
+        oscillator.start(now);
+        oscillator.stop(now + seconds + 0.02);
+      }
+
+      document
+        .querySelector("#music")
+        .addEventListener("click", async (event) => {
+          const button = event.currentTarget;
+          if (soundtrack) {
+            clearInterval(soundtrack);
+            soundtrack = null;
+            button.setAttribute("aria-pressed", "false");
+            button.textContent = "Play music";
+            return;
+          }
+          try {
+            audio ||= new AudioContext();
+            await audio.resume();
+            const tick = () => {
+              tone(
+                melody[step % melody.length],
+                (beat / 1000) * 0.94,
+                instrument,
+                0.075,
+              );
+              if (step % 4 === 0)
+                tone(
+                  melody[step % melody.length] - 24,
+                  beat / 250,
+                  "sine",
+                  0.07,
+                );
+              step += 1;
+            };
+            tick();
+            soundtrack = setInterval(tick, beat);
+            button.setAttribute("aria-pressed", "true");
+            button.textContent = "Mute music";
+          } catch {
+            button.textContent = "Audio unavailable";
+          }
+        });
+
+      const form = document.querySelector("#rsvp-form");
+      const status = document.querySelector("#saved");
+      function displayResponse(response) {
+        status.textContent = response.guest + " · " + response.answer;
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem("sable-wedding-rsvp"));
+        if (saved) displayResponse(saved);
+      } catch {}
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const entry = Object.fromEntries(new FormData(form));
+        try {
+          localStorage.setItem("sable-wedding-rsvp", JSON.stringify(entry));
+        } catch {}
+        displayResponse(entry);
+      });
+    </script>
+  </body>
+</html>

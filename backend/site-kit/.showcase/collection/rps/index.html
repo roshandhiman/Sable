@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Triad Arcade — Pixel Rock Paper Scissors</title>
+    <style>
+      :root {
+        --bg: #16132c;
+        --ink: #fff2db;
+        --surface: #272147;
+        --line: #7a6fc1;
+        --accent: #8dffd0;
+        --muted: #d4c8f5;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      a {
+        color: inherit;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button,
+      .button {
+        display: inline-block;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--accent);
+        color: var(--button-ink, #101014);
+        padding: 0.7rem 1rem;
+        border-radius: 0.55rem;
+        font-weight: 750;
+        text-decoration: none;
+      }
+      button:hover,
+      .button:hover {
+        filter: brightness(0.9);
+      }
+      :focus-visible {
+        outline: 3px solid var(--focus, var(--accent));
+        outline-offset: 4px;
+      }
+      .shell {
+        width: min(1120px, calc(100% - 2.5rem));
+        margin-inline: auto;
+      }
+      header,
+      nav,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+        padding: 1.4rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+      nav a {
+        text-underline-offset: 0.3em;
+      }
+      main {
+        padding-block: 1.5rem 3rem;
+      }
+      .hero {
+        padding: clamp(3rem, 9vw, 7rem) 0 2.5rem;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 0.75rem;
+      }
+      h1 {
+        font-size: clamp(2.8rem, 8vw, 7rem);
+        line-height: 0.96;
+        letter-spacing: -0.065em;
+      }
+      h2 {
+        font-size: clamp(1.55rem, 4vw, 2.45rem);
+        line-height: 1.13;
+        letter-spacing: -0.04em;
+      }
+      p {
+        max-width: 65ch;
+      }
+      section + section {
+        margin-top: 2rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 1rem;
+      }
+      .card {
+        padding: 1.2rem;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 0.8rem;
+      }
+      .label {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      form {
+        display: grid;
+        gap: 0.8rem;
+      }
+      label {
+        display: grid;
+        gap: 0.3rem;
+      }
+      input,
+      select,
+      textarea {
+        min-width: 0;
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 0.4rem;
+        padding: 0.62rem;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      output {
+        display: block;
+        margin-top: 1rem;
+      }
+      footer {
+        padding-block: 1.4rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+
+      .shell {
+        width: min(55rem, calc(100% - 2rem));
+      }
+      body {
+        font-family: ui-monospace, monospace;
+      }
+      h1 {
+        text-shadow: 5px 5px #5144ab;
+      }
+      .card,
+      button {
+        border-radius: 0;
+        border-width: 2px;
+        box-shadow: 4px 4px #090714;
+      }
+      .arena {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        text-align: center;
+        margin-bottom: 1rem;
+      }
+      canvas {
+        display: block;
+        margin: 0.5rem auto;
+        width: min(100%, 9rem);
+        image-rendering: pixelated;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="shell"
+      ><b>TRIAD ARCADE</b
+      ><button type="button" id="music" aria-pressed="false"
+        >Play music</button
+      ></header
+    >
+    <main class="shell">
+      <section class="hero"
+        ><h1>TRIAD</h1
+        ><p>Rock, paper, scissors. First to five wins the match.</p></section
+      >
+      <section class="card" aria-label="Match">
+        <div class="arena"
+          ><div
+            ><b>You · <span id="player-score">0</span></b
+            ><canvas
+              id="you"
+              width="20"
+              height="20"
+              aria-label="Your pixel move"
+            ></canvas></div
+          ><div
+            ><b>CPU · <span id="cpu-score">0</span></b
+            ><canvas
+              id="cpu"
+              width="20"
+              height="20"
+              aria-label="Computer pixel move"
+            ></canvas></div
+        ></div>
+        <div class="row" id="moves"
+          ><button type="button" data-move="0">Rock</button
+          ><button type="button" data-move="1">Paper</button
+          ><button type="button" data-move="2">Scissors</button
+          ><button type="button" id="reset">New match</button></div
+        >
+        <output id="round" aria-live="polite">Choose your first move.</output>
+      </section> </main
+    ><footer class="shell">Best of all rounds, first to five.</footer>
+
+    <script>
+      const melody = [
+        57, 64, 69, 64, 60, 67, 72, 67, 62, 69, 74, 69, 59, 66, 71, 66,
+      ];
+      const beat = 220;
+      const instrument = "square";
+
+      let audio;
+      let soundtrack;
+      let step = 0;
+
+      function tone(note, seconds, type, volume) {
+        if (!audio || audio.state !== "running") return;
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        const now = audio.currentTime;
+        oscillator.type = type;
+        oscillator.frequency.value = 440 * 2 ** ((note - 69) / 12);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + seconds);
+        oscillator.connect(gain).connect(audio.destination);
+        oscillator.start(now);
+        oscillator.stop(now + seconds + 0.02);
+      }
+
+      document
+        .querySelector("#music")
+        .addEventListener("click", async (event) => {
+          const button = event.currentTarget;
+          if (soundtrack) {
+            clearInterval(soundtrack);
+            soundtrack = null;
+            button.setAttribute("aria-pressed", "false");
+            button.textContent = "Play music";
+            return;
+          }
+          try {
+            audio ||= new AudioContext();
+            await audio.resume();
+            const tick = () => {
+              tone(
+                melody[step % melody.length],
+                (beat / 1000) * 0.94,
+                instrument,
+                0.075,
+              );
+              if (step % 4 === 0)
+                tone(
+                  melody[step % melody.length] - 24,
+                  beat / 250,
+                  "sine",
+                  0.07,
+                );
+              step += 1;
+            };
+            tick();
+            soundtrack = setInterval(tick, beat);
+            button.setAttribute("aria-pressed", "true");
+            button.textContent = "Mute music";
+          } catch {
+            button.textContent = "Audio unavailable";
+          }
+        });
+
+      const names = ["Rock", "Paper", "Scissors"];
+      const colors = ["#ac9de4", "#8dffd0", "#ffa8bd"];
+      const art = [
+        [
+          "...#####..",
+          "..#######.",
+          ".#########",
+          "##########",
+          "##########",
+          "##########",
+          ".########.",
+          "..######..",
+        ],
+        [
+          "..######..",
+          "..##..###.",
+          "..##...##.",
+          "..#######.",
+          "..##...##.",
+          "..#######.",
+          "..##...##.",
+          "..#######.",
+        ],
+        [
+          "##......##",
+          ".##....##.",
+          "..##..##..",
+          "...####...",
+          "....##....",
+          "...####...",
+          "..##..##..",
+          "..###.###.",
+        ],
+      ];
+      const playerScore = document.querySelector("#player-score");
+      const cpuScore = document.querySelector("#cpu-score");
+      const result = document.querySelector("#round");
+      const moves = [...document.querySelectorAll("[data-move]")];
+      let score = [0, 0];
+
+      function draw(id, move) {
+        const context = document.querySelector(id).getContext("2d");
+        context.fillStyle = "#121023";
+        context.fillRect(0, 0, 20, 20);
+        if (move === undefined) return;
+        context.fillStyle = colors[move];
+        art[move].forEach((row, y) =>
+          Array.from(row).forEach((pixel, x) => {
+            if (pixel === "#") context.fillRect(x + 5, y + 6, 1, 1);
+          }),
+        );
+      }
+
+      for (const button of moves)
+        button.addEventListener("click", () => {
+          const player = Number(button.dataset.move);
+          const cpu = Math.floor(Math.random() * names.length);
+          draw("#you", player);
+          draw("#cpu", cpu);
+          const outcome = (player - cpu + 3) % 3;
+          if (outcome === 1) score[0] += 1;
+          if (outcome === 2) score[1] += 1;
+          playerScore.textContent = score[0];
+          cpuScore.textContent = score[1];
+          const over = score.includes(5);
+          if (over) for (const move of moves) move.disabled = true;
+          const description =
+            outcome === 0
+              ? "Draw."
+              : outcome === 1
+                ? "You win the round."
+                : "CPU wins the round.";
+          result.textContent =
+            names[player] +
+            " vs " +
+            names[cpu] +
+            ". " +
+            (over
+              ? score[0] === 5
+                ? "You won the match!"
+                : "CPU won the match."
+              : description);
+          tone(outcome === 1 ? 76 : 57, 0.16, "triangle", 0.05);
+        });
+
+      document.querySelector("#reset").addEventListener("click", () => {
+        score = [0, 0];
+        playerScore.textContent = "0";
+        cpuScore.textContent = "0";
+        moves.forEach((move) => {
+          move.disabled = false;
+        });
+        draw("#you");
+        draw("#cpu");
+        result.textContent = "Choose your first move.";
+        moves[0].focus();
+      });
+      draw("#you");
+      draw("#cpu");
+    </script>
+  </body>
+</html>

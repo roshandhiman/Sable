@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Found It — Campus Lost & Found</title>
+    <style>
+      :root {
+        --bg: #e9eef2;
+        --ink: #162820;
+        --surface: #fbfdf7;
+        --line: #aac0ad;
+        --accent: #c7ed86;
+        --muted: #496250;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      a {
+        color: inherit;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button,
+      .button {
+        display: inline-block;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--accent);
+        color: var(--button-ink, #101014);
+        padding: 0.7rem 1rem;
+        border-radius: 0.55rem;
+        font-weight: 750;
+        text-decoration: none;
+      }
+      button:hover,
+      .button:hover {
+        filter: brightness(0.9);
+      }
+      :focus-visible {
+        outline: 3px solid var(--focus, var(--accent));
+        outline-offset: 4px;
+      }
+      .shell {
+        width: min(1120px, calc(100% - 2.5rem));
+        margin-inline: auto;
+      }
+      header,
+      nav,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+        padding: 1.4rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+      nav a {
+        text-underline-offset: 0.3em;
+      }
+      main {
+        padding-block: 1.5rem 3rem;
+      }
+      .hero {
+        padding: clamp(3rem, 9vw, 7rem) 0 2.5rem;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 0.75rem;
+      }
+      h1 {
+        font-size: clamp(2.8rem, 8vw, 7rem);
+        line-height: 0.96;
+        letter-spacing: -0.065em;
+      }
+      h2 {
+        font-size: clamp(1.55rem, 4vw, 2.45rem);
+        line-height: 1.13;
+        letter-spacing: -0.04em;
+      }
+      p {
+        max-width: 65ch;
+      }
+      section + section {
+        margin-top: 2rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 1rem;
+      }
+      .card {
+        padding: 1.2rem;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 0.8rem;
+      }
+      .label {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      form {
+        display: grid;
+        gap: 0.8rem;
+      }
+      label {
+        display: grid;
+        gap: 0.3rem;
+      }
+      input,
+      select,
+      textarea {
+        min-width: 0;
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 0.4rem;
+        padding: 0.62rem;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      output {
+        display: block;
+        margin-top: 1rem;
+      }
+      footer {
+        padding-block: 1.4rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+
+      .hero {
+        background: #1a3429;
+        color: white;
+        border-radius: 1rem;
+        padding: clamp(1.7rem, 7vw, 5rem);
+      }
+      .hero p {
+        max-width: 37ch;
+      }
+      #results {
+        margin-top: 1rem;
+      }
+      .item h3 {
+        font-size: 1.35rem;
+      }
+      #report {
+        max-width: 40rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="shell"
+      ><b>Found It</b
+      ><nav aria-label="Board navigation"
+        ><a href="#board">Browse reports</a
+        ><a href="#report">Post a report</a></nav
+      ></header
+    >
+    <main class="shell">
+      <section class="hero"
+        ><h1>Lost on campus?</h1
+        ><p
+          >Give misplaced items a better chance of getting back to their
+          owners.</p
+        ><a class="button" href="#report">Post a report</a></section
+      >
+      <section id="board"
+        ><h2>Campus board</h2
+        ><div class="grid"
+          ><label
+            >Search listings<input
+              type="search"
+              id="query"
+              placeholder="Try library or bottle" /></label
+          ><label
+            >Status<select id="filter"
+              ><option value="all">All reports</option
+              ><option>Lost</option
+              ><option>Found</option></select
+            ></label
+          ></div
+        ><output id="count" aria-live="polite"></output
+        ><div id="results" class="grid"></div
+      ></section>
+      <section class="card" id="report"
+        ><h2>Post a report</h2
+        ><p class="label">Sample listings and reports remain in this browser.</p
+        ><form id="report-form"
+          ><label
+            >Report type<select name="type"
+              ><option>Lost</option
+              ><option>Found</option></select
+            ></label
+          ><label>Item<input name="name" maxlength="60" required /></label
+          ><label
+            >Last seen or found at<input
+              name="place"
+              maxlength="80"
+              required /></label
+          ><label
+            >How to identify it<textarea
+              name="details"
+              maxlength="200"
+              required
+            ></textarea></label
+          ><button type="submit">Post to this board</button></form
+        ><output id="report-status" role="status"></output
+      ></section> </main
+    ><footer class="shell">Found It · Campus lost and found</footer>
+
+    <script>
+      const initial = [
+        {
+          id: "bottle",
+          type: "Found",
+          name: "Steel water bottle",
+          place: "Library reading room",
+          details: "Dark green lid with a clip.",
+        },
+        {
+          id: "case",
+          type: "Lost",
+          name: "Pencil case",
+          place: "Design studio",
+          details: "Blue fabric case with a brass zipper.",
+        },
+        {
+          id: "notebook",
+          type: "Found",
+          name: "Grid notebook",
+          place: "Student centre",
+          details: "Black cover and a green elastic band.",
+        },
+      ];
+      let reports = initial;
+      try {
+        reports = JSON.parse(localStorage.getItem("sable-found-it")) || initial;
+      } catch {}
+      const result = document.querySelector("#results");
+      const query = document.querySelector("#query");
+      const filter = document.querySelector("#filter");
+
+      function save() {
+        try {
+          localStorage.setItem("sable-found-it", JSON.stringify(reports));
+        } catch {}
+      }
+
+      function display() {
+        const term = query.value.trim().toLowerCase();
+        const visible = reports.filter(
+          (item) =>
+            (filter.value === "all" || filter.value === item.type) &&
+            [item.name, item.place, item.details].some((value) =>
+              value.toLowerCase().includes(term),
+            ),
+        );
+        document.querySelector("#count").textContent = visible.length
+          ? visible.length + " matching reports"
+          : "No matching reports.";
+        result.replaceChildren(
+          ...visible.map((item) => {
+            const article = document.createElement("article");
+            article.className = "card item";
+            const label = document.createElement("p");
+            label.className = "label";
+            label.textContent = item.type + " · " + item.place;
+            const heading = document.createElement("h3");
+            heading.textContent = item.name;
+            const description = document.createElement("p");
+            description.textContent = item.details;
+            article.append(label, heading, description);
+            if (item.owned) {
+              const close = document.createElement("button");
+              close.type = "button";
+              close.textContent = "Resolve report";
+              close.addEventListener("click", () => {
+                reports = reports.filter((other) => other.id !== item.id);
+                save();
+                display();
+              });
+              article.append(close);
+            }
+            return article;
+          }),
+        );
+      }
+
+      query.addEventListener("input", display);
+      filter.addEventListener("change", display);
+      document
+        .querySelector("#report-form")
+        .addEventListener("submit", (event) => {
+          event.preventDefault();
+          const fields = Object.fromEntries(new FormData(event.currentTarget));
+          reports = [
+            { ...fields, id: String(Date.now()), owned: true },
+            ...reports,
+          ];
+          save();
+          query.value = "";
+          filter.value = "all";
+          display();
+          event.currentTarget.reset();
+          document.querySelector("#report-status").textContent =
+            "Posted on this device.";
+        });
+      display();
+    </script>
+  </body>
+</html>

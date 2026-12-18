@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { loadShowcase } from '../.showcase/catalog.js'
 import { personalizeEvent, readEventDetails } from './event-details.js'
 import { personalizePortfolio, readPortfolioDetails } from './portfolio-details.js'
 
@@ -29,6 +30,8 @@ const simpleWords = /^(?:a|an|and|for|on|the|me|my|i|want|need|to|make|made|crea
 const documents = new Map()
 
 export async function loadStarter(prompt) {
+  const showcase = await loadShowcase(prompt)
+  if (showcase) return showcase
   const request = String(prompt || '')
   const normalize = value => value.toLowerCase().normalize('NFKD').replace(/\p{Mark}/gu, '').replace(/\be[- ]commerce\b/g, 'ecommerce')
   const text = normalize(request)

@@ -12,6 +12,7 @@ import { isBazaarLinkModelAvailable, listModels, localModelId } from './modelPro
 import { generate, generateStream } from './ai.js'
 import { githubSession, githubLogin, githubCallback, githubLogout, githubUser, githubRepos, githubPush } from './github.js'
 import { getPublishedWork, publishWork } from './publish.js'
+import { showcaseFile } from './site-kit/.showcase/catalog.js'
 
 const app = express()
 app.use(cors())
@@ -97,7 +98,10 @@ app.get('/api/models', handleModels)
 
 const localPreviews = new Set(['college-event', 'campus-rides', 'pixel-racer', 'developer-portfolio'])
 app.get('/api/preview/:id', (req, res) => {
-  if (!allowsLocalModel(req) || !localPreviews.has(req.params.id)) return res.sendStatus(404)
+  if (!allowsLocalModel(req)) return res.sendStatus(404)
+  const showcase = showcaseFile(req.params.id)
+  if (showcase) return res.sendFile(fileURLToPath(showcase), { dotfiles: 'allow' })
+  if (!localPreviews.has(req.params.id)) return res.sendStatus(404)
   res.sendFile(path.join(__dirname, 'site-kit', 'starters', req.params.id, 'index.html'))
 })
 

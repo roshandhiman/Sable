@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Developer Day — Event Concept</title>
+    <style>
+      :root {
+        --bg: #f5f7ff;
+        --ink: #162448;
+        --surface: #fff;
+        --line: #cdd7ed;
+        --accent: #2859c5;
+        --button-ink: white;
+        --muted: #465b81;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      a {
+        color: inherit;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button,
+      .button {
+        display: inline-block;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--accent);
+        color: var(--button-ink, #101014);
+        padding: 0.7rem 1rem;
+        border-radius: 0.55rem;
+        font-weight: 750;
+        text-decoration: none;
+      }
+      button:hover,
+      .button:hover {
+        filter: brightness(0.9);
+      }
+      :focus-visible {
+        outline: 3px solid var(--focus, var(--accent));
+        outline-offset: 4px;
+      }
+      .shell {
+        width: min(1120px, calc(100% - 2.5rem));
+        margin-inline: auto;
+      }
+      header,
+      nav,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+        padding: 1.4rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+      nav a {
+        text-underline-offset: 0.3em;
+      }
+      main {
+        padding-block: 1.5rem 3rem;
+      }
+      .hero {
+        padding: clamp(3rem, 9vw, 7rem) 0 2.5rem;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 0.75rem;
+      }
+      h1 {
+        font-size: clamp(2.8rem, 8vw, 7rem);
+        line-height: 0.96;
+        letter-spacing: -0.065em;
+      }
+      h2 {
+        font-size: clamp(1.55rem, 4vw, 2.45rem);
+        line-height: 1.13;
+        letter-spacing: -0.04em;
+      }
+      p {
+        max-width: 65ch;
+      }
+      section + section {
+        margin-top: 2rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 1rem;
+      }
+      .card {
+        padding: 1.2rem;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 0.8rem;
+      }
+      .label {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      form {
+        display: grid;
+        gap: 0.8rem;
+      }
+      label {
+        display: grid;
+        gap: 0.3rem;
+      }
+      input,
+      select,
+      textarea {
+        min-width: 0;
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 0.4rem;
+        padding: 0.62rem;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      output {
+        display: block;
+        margin-top: 1rem;
+      }
+      footer {
+        padding-block: 1.4rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+
+      .hero {
+        max-width: 800px;
+      }
+      .hero h1 {
+        color: #2150b2;
+      }
+      .brand-logo {
+        object-fit: contain;
+        width: 88px;
+        height: auto;
+      }
+      .shape-row {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr 1fr;
+        gap: 0.45rem;
+        margin: 0 0 1rem;
+      }
+      .shape-row span {
+        height: clamp(2rem, 9vw, 5rem);
+        border-radius: 6rem 1rem 6rem 1rem;
+        background: #f7cc48;
+      }
+      .shape-row span:nth-child(2) {
+        background: #ea635a;
+      }
+      .shape-row span:nth-child(3) {
+        background: #70b797;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="shell"
+      ><div class="row"
+        ><img
+          class="brand-logo"
+          src="https://www.gstatic.com/images/branding/googlelogo/2x/googlelogo_color_92x30dp.png"
+          alt="Google"
+          width="92"
+          height="30"
+        /><span class="label">Independent event concept</span></div
+      ><nav aria-label="Event navigation"
+        ><a href="#agenda">Agenda</a><a href="#plan">My plan</a></nav
+      ></header
+    >
+    <main class="shell">
+      <section class="hero"
+        ><h1>Developer Day</h1
+        ><p
+          >A single afternoon for designing, building, and shipping a small web
+          project together.</p
+        ><a class="button" href="#agenda">Explore sessions</a></section
+      >
+      <div class="shape-row" aria-hidden="true"
+        ><span></span><span></span><span></span
+      ></div>
+      <section id="agenda">
+        <h2>Sample agenda</h2>
+        <div class="grid">
+          <article class="card"
+            ><p class="label">13:00 · Talk</p><h3>From idea to interface</h3
+            ><p
+              >Sketch the user journey and choose an interaction to
+              prototype.</p
+            ><button
+              type="button"
+              data-session="From idea to interface"
+              aria-pressed="false"
+              >Save session</button
+            ></article
+          >
+          <article class="card"
+            ><p class="label">14:00 · Workshop</p><h3>Build for the open web</h3
+            ><p>Ship a responsive component and check its keyboard behavior.</p
+            ><button
+              type="button"
+              data-session="Build for the open web"
+              aria-pressed="false"
+              >Save session</button
+            ></article
+          >
+          <article class="card"
+            ><p class="label">15:30 · Show and tell</p
+            ><h3>Try someone’s prototype</h3
+            ><p
+              >Give specific feedback and take one idea back to your project.</p
+            ><button
+              type="button"
+              data-session="Try someone’s prototype"
+              aria-pressed="false"
+              >Save session</button
+            ></article
+          >
+        </div>
+      </section>
+      <section class="card" id="plan"
+        ><h2>My plan</h2><p id="empty-plan">Choose a session to add it here.</p
+        ><ul id="sessions"></ul
+        ><output id="plan-status" aria-live="polite"></output
+      ></section>
+    </main>
+    <footer class="shell"
+      >Independent design concept. No affiliation with Google. Session
+      selections are local.</footer
+    >
+
+    <script>
+      const selection = new Set();
+      const list = document.querySelector("#sessions");
+      document.querySelector("#agenda").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-session]");
+        if (!button) return;
+        const session = button.dataset.session;
+        const selected = !selection.has(session);
+        if (selected) selection.add(session);
+        else selection.delete(session);
+        button.setAttribute("aria-pressed", String(selected));
+        button.textContent = selected ? "Remove session" : "Save session";
+        list.replaceChildren(
+          ...Array.from(selection, (title) => {
+            const item = document.createElement("li");
+            item.textContent = title;
+            return item;
+          }),
+        );
+        document.querySelector("#empty-plan").hidden = selection.size > 0;
+        document.querySelector("#plan-status").textContent =
+          selection.size + " saved";
+      });
+    </script>
+  </body>
+</html>

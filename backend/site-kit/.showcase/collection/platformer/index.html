@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Moonseed Run — Pixel Platformer</title>
+    <style>
+      :root {
+        --bg: #10172a;
+        --ink: #fff3db;
+        --surface: #1c2944;
+        --line: #5877a0;
+        --accent: #f9c778;
+        --muted: #c1d1eb;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      a {
+        color: inherit;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button,
+      .button {
+        display: inline-block;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--accent);
+        color: var(--button-ink, #101014);
+        padding: 0.7rem 1rem;
+        border-radius: 0.55rem;
+        font-weight: 750;
+        text-decoration: none;
+      }
+      button:hover,
+      .button:hover {
+        filter: brightness(0.9);
+      }
+      :focus-visible {
+        outline: 3px solid var(--focus, var(--accent));
+        outline-offset: 4px;
+      }
+      .shell {
+        width: min(1120px, calc(100% - 2.5rem));
+        margin-inline: auto;
+      }
+      header,
+      nav,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+        padding: 1.4rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+      nav a {
+        text-underline-offset: 0.3em;
+      }
+      main {
+        padding-block: 1.5rem 3rem;
+      }
+      .hero {
+        padding: clamp(3rem, 9vw, 7rem) 0 2.5rem;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 0.75rem;
+      }
+      h1 {
+        font-size: clamp(2.8rem, 8vw, 7rem);
+        line-height: 0.96;
+        letter-spacing: -0.065em;
+      }
+      h2 {
+        font-size: clamp(1.55rem, 4vw, 2.45rem);
+        line-height: 1.13;
+        letter-spacing: -0.04em;
+      }
+      p {
+        max-width: 65ch;
+      }
+      section + section {
+        margin-top: 2rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 1rem;
+      }
+      .card {
+        padding: 1.2rem;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 0.8rem;
+      }
+      .label {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      form {
+        display: grid;
+        gap: 0.8rem;
+      }
+      label {
+        display: grid;
+        gap: 0.3rem;
+      }
+      input,
+      select,
+      textarea {
+        min-width: 0;
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 0.4rem;
+        padding: 0.62rem;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      output {
+        display: block;
+        margin-top: 1rem;
+      }
+      footer {
+        padding-block: 1.4rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+
+      .shell {
+        width: min(60rem, calc(100% - 2rem));
+      }
+      body {
+        font-family: ui-monospace, monospace;
+      }
+      .hero {
+        padding: 2rem 0 1rem;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #20244c;
+        border: 3px solid var(--line);
+        image-rendering: pixelated;
+      }
+      .controls {
+        margin-top: 0.75rem;
+      }
+      .controls button {
+        touch-action: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="shell"
+      ><b>Moonseed Run</b
+      ><button type="button" id="music" aria-pressed="false"
+        >Play music</button
+      ></header
+    >
+    <main class="shell">
+      <section class="hero"
+        ><h1>Moonseed Run</h1
+        ><p
+          >Help a seed courier cross the moon terraces. Collect the five seeds
+          and reach the beacon.</p
+        ></section
+      >
+      <section aria-label="Platform game">
+        <canvas
+          id="game"
+          width="480"
+          height="240"
+          tabindex="0"
+          aria-label="Moon terraces. Arrows move and Space jumps."
+        ></canvas>
+        <div class="row controls"
+          ><button type="button" data-input="ArrowLeft" aria-label="Move left"
+            >←</button
+          ><button type="button" data-input="ArrowRight" aria-label="Move right"
+            >→</button
+          ><button type="button" data-input="Space">Jump</button
+          ><button type="button" id="restart">Restart</button></div
+        >
+        <output id="progress" aria-live="polite">0 / 5 seeds collected</output>
+        <p class="label"
+          >Click the game, then move with ← and → and jump with Space.
+          Touchscreen controls work too.</p
+        >
+      </section> </main
+    ><footer class="shell">Moonseed Run · Original pixel platformer</footer>
+
+    <script>
+      const melody = [
+        64, 67, 71, 76, 74, 71, 69, 67, 62, 66, 69, 74, 72, 69, 67, 66,
+      ];
+      const beat = 170;
+      const instrument = "triangle";
+
+      let audio;
+      let soundtrack;
+      let step = 0;
+
+      function tone(note, seconds, type, volume) {
+        if (!audio || audio.state !== "running") return;
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        const now = audio.currentTime;
+        oscillator.type = type;
+        oscillator.frequency.value = 440 * 2 ** ((note - 69) / 12);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + seconds);
+        oscillator.connect(gain).connect(audio.destination);
+        oscillator.start(now);
+        oscillator.stop(now + seconds + 0.02);
+      }
+
+      document
+        .querySelector("#music")
+        .addEventListener("click", async (event) => {
+          const button = event.currentTarget;
+          if (soundtrack) {
+            clearInterval(soundtrack);
+            soundtrack = null;
+            button.setAttribute("aria-pressed", "false");
+            button.textContent = "Play music";
+            return;
+          }
+          try {
+            audio ||= new AudioContext();
+            await audio.resume();
+            const tick = () => {
+              tone(
+                melody[step % melody.length],
+                (beat / 1000) * 0.94,
+                instrument,
+                0.075,
+              );
+              if (step % 4 === 0)
+                tone(
+                  melody[step % melody.length] - 24,
+                  beat / 250,
+                  "sine",
+                  0.07,
+                );
+              step += 1;
+            };
+            tick();
+            soundtrack = setInterval(tick, beat);
+            button.setAttribute("aria-pressed", "true");
+            button.textContent = "Mute music";
+          } catch {
+            button.textContent = "Audio unavailable";
+          }
+        });
+
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const progress = document.querySelector("#progress");
+      const levelWidth = 1230;
+      const beacons = [{ x: 1171, y: 146, w: 20, h: 53 }];
+      const floor = [
+        { x: 0, y: 204, w: 176, h: 40 },
+        { x: 201, y: 189, w: 144, h: 51 },
+        { x: 372, y: 204, w: 185, h: 44 },
+        { x: 587, y: 181, w: 140, h: 59 },
+        { x: 755, y: 204, w: 194, h: 36 },
+        { x: 982, y: 196, w: 248, h: 44 },
+      ];
+      const ledges = [
+        { x: 107, y: 160, w: 45, h: 9 },
+        { x: 259, y: 148, w: 44, h: 9 },
+        { x: 454, y: 155, w: 52, h: 9 },
+        { x: 650, y: 137, w: 42, h: 9 },
+        { x: 847, y: 155, w: 46, h: 9 },
+      ];
+      const solids = [...floor, ...ledges];
+      const seedPositions = [
+        [124, 143],
+        [275, 132],
+        [473, 139],
+        [666, 121],
+        [865, 139],
+      ];
+      const keys = new Set();
+      let seeds,
+        courier,
+        elapsed = 0,
+        finished = false;
+
+      function reset() {
+        seeds = seedPositions.map(([x, y]) => ({
+          x,
+          y,
+          w: 10,
+          h: 12,
+          picked: false,
+        }));
+        courier = { x: 30, y: 174, w: 13, h: 19, vy: 0, grounded: false };
+        elapsed = 0;
+        finished = false;
+        progress.textContent = "0 / 5 seeds collected";
+      }
+
+      function crosses(a, b) {
+        return (
+          a.x < b.x + b.w &&
+          a.x + a.w > b.x &&
+          a.y < b.y + b.h &&
+          a.y + a.h > b.y
+        );
+      }
+
+      function update(dt) {
+        if (finished) return;
+        elapsed += dt;
+        const direction =
+          Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft"));
+        courier.x = Math.max(
+          0,
+          Math.min(levelWidth - courier.w, courier.x + direction * dt * 137),
+        );
+        const before = courier.y + courier.h;
+        if (courier.grounded && keys.has("Space")) {
+          courier.vy = -267;
+          tone(76, 0.15, "triangle", 0.04);
+        }
+        courier.vy += 560 * dt;
+        courier.y += courier.vy * dt;
+        courier.grounded = false;
+        for (const block of solids) {
+          const over =
+            courier.x + courier.w > block.x && courier.x < block.x + block.w;
+          if (
+            !over ||
+            courier.vy < 0 ||
+            before > block.y ||
+            courier.y + courier.h < block.y
+          )
+            continue;
+          courier.y = block.y - courier.h;
+          courier.vy = 0;
+          courier.grounded = true;
+        }
+        if (courier.y > canvas.height + 30) {
+          courier.x = 30;
+          courier.y = 174;
+          courier.vy = 0;
+          progress.textContent =
+            "Back at the start. " +
+            seeds.filter((seed) => seed.picked).length +
+            " / 5 collected.";
+        }
+        for (const seed of seeds) {
+          if (seed.picked || !crosses(seed, courier)) continue;
+          seed.picked = true;
+          tone(84, 0.2, "sine", 0.05);
+          progress.textContent =
+            seeds.filter((item) => item.picked).length + " / 5 seeds collected";
+        }
+        if (beacons.some((beacon) => crosses(courier, beacon))) {
+          finished = seeds.every((seed) => seed.picked);
+          progress.textContent = finished
+            ? "Delivery complete in " + elapsed.toFixed(1) + " seconds."
+            : "Collect all five seeds to activate the beacon.";
+        }
+      }
+
+      function rect(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x), Math.round(y), w, h);
+      }
+
+      function draw() {
+        const scroll = Math.min(
+          levelWidth - canvas.width,
+          Math.max(0, courier.x - 140),
+        );
+        rect(0, 0, 480, 240, "#24254d");
+        rect(322 - scroll * 0.08, 34, 32, 32, "#ebc490");
+        for (let i = 0; i < 36; i++)
+          rect(
+            (((i * 67 - scroll * 0.22) % 500) + 500) % 500,
+            12 + ((i * 29) % 98),
+            2,
+            2,
+            "#b6bbdf",
+          );
+        for (let i = 0; i < 10; i++) {
+          const x = ((((i * 73 - scroll * 0.4) % 600) + 600) % 600) - 32;
+          rect(x, 135 - (i % 4) * 13, 57, 120, "#303760");
+          rect(x + 12, 128 - (i % 4) * 13, 32, 100, "#303760");
+        }
+        for (const block of solids) {
+          rect(block.x - scroll, block.y, block.w, block.h, "#524478");
+          rect(block.x - scroll, block.y, block.w, 4, "#84d3ae");
+          for (let x = 14; x < block.w - 1; x += 18)
+            rect(
+              block.x - scroll + x,
+              block.y + 5,
+              2,
+              Math.min(8, block.h - 5),
+              "#6d5481",
+            );
+        }
+        for (const seed of seeds) {
+          if (seed.picked) continue;
+          const bob = Math.round(Math.sin(elapsed * 5 + seed.x) * 2);
+          rect(seed.x + 3 - scroll, seed.y + bob, 4, 12, "#fbd67a");
+          rect(seed.x - scroll, seed.y + 3 + bob, 10, 6, "#fbd67a");
+        }
+        for (const beacon of beacons) {
+          rect(beacon.x - scroll, beacon.y, 16, beacon.h, "#a5a5d2");
+          rect(
+            beacon.x - 3 - scroll,
+            beacon.y,
+            22,
+            7,
+            seeds.every((seed) => seed.picked) ? "#96ffc7" : "#ffc077",
+          );
+        }
+        const px = courier.x - scroll;
+        rect(px + 2, courier.y, 10, 7, "#e8f5ee");
+        rect(px + 8, courier.y + 2, 4, 4, "#526eaf");
+        rect(px, courier.y + 7, 13, 9, "#f8ad8b");
+        rect(px + 1, courier.y + 16, 4, 3, "#e8f5ee");
+        rect(px + 9, courier.y + 16, 4, 3, "#e8f5ee");
+      }
+
+      canvas.addEventListener("keydown", (event) => {
+        if (!["ArrowLeft", "ArrowRight", "Space"].includes(event.code)) return;
+        event.preventDefault();
+        keys.add(event.code);
+      });
+      window.addEventListener("keyup", (event) => keys.delete(event.code));
+      window.addEventListener("blur", () => keys.clear());
+      canvas.addEventListener("blur", () => keys.clear());
+      document.querySelector("#restart").addEventListener("click", () => {
+        reset();
+        canvas.focus();
+      });
+      for (const button of document.querySelectorAll("[data-input]")) {
+        button.addEventListener("pointerdown", (event) => {
+          button.setPointerCapture(event.pointerId);
+          keys.add(button.dataset.input);
+        });
+        for (const action of [
+          "pointerup",
+          "pointercancel",
+          "lostpointercapture",
+        ]) {
+          button.addEventListener(action, () =>
+            keys.delete(button.dataset.input),
+          );
+        }
+      }
+      let previous;
+      function frame(time) {
+        update(
+          previous === undefined
+            ? 0
+            : Math.min(0.024, (time - previous) / 1000),
+        );
+        previous = time;
+        draw();
+        requestAnimationFrame(frame);
+      }
+      reset();
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

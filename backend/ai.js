@@ -691,11 +691,13 @@ async function* streamStarterDesign(starter, signal, resumed = false) {
   yield { type: 'agent', agent: 'plan', status: 'done', detail: starter.design.thoughtSummary }
 }
 
-async function* streamStarterSource(html, signal, start = 0) {
+async function* streamStarterSource(html, signal, start = 0, showcase = false) {
   const lines = html.slice(start).match(/[^\n]*\n|[^\n]+$/g) || []
   if (!lines.length) return
   const fullLineCount = start ? lines.length + (html.slice(0, start).match(/\n/g)?.length || 0) : lines.length
-  const fullDuration = Math.min(maxStarterCodeDuration, Math.max(minStarterCodeDuration, (fullLineCount - 1) * 1000 / targetSourceLinesPerSecond))
+  const minimum = showcase ? 55000 : minStarterCodeDuration
+  const maximum = showcase ? 115000 : maxStarterCodeDuration
+  const fullDuration = Math.min(maximum, Math.max(minimum, (fullLineCount - 1) * 1000 / targetSourceLinesPerSecond))
   const duration = fullDuration * lines.length / fullLineCount
   const batches = Math.min(lines.length, Math.ceil(duration / 200))
   const started = performance.now()
@@ -717,7 +719,7 @@ async function* streamPreparedWebsite(website, prompt, signal, draft = '') {
   yield { type: 'agent', agent: 'build', status: 'running', detail: 'Writing the complete HTML, CSS, and JavaScript into Code.' }
   yield { type: 'meta', provider: 'Sable', resumeFrom }
 
-  yield* streamStarterSource(html, signal, resumeFrom)
+  yield* streamStarterSource(html, signal, resumeFrom, website.showcase)
 
   yield { type: 'agent', agent: 'build', status: 'done', detail: 'Finished writing the complete source.' }
   yield { type: 'agent', agent: 'review', status: 'running', detail: 'Checking document structure, links, and inline scripts.' }
