@@ -44,6 +44,7 @@ import AgentActivity from './workspace/AgentActivity';
 import ElapsedTime from './workspace/ElapsedTime';
 import DesignSystemBoard from './workspace/DesignSystemBoard';
 import { ExportModal, FullscreenPreviewModal, ShareModal } from './workspace/WorkspaceModals';
+import { readGenerationEvents } from '../lib/generationStream';
 import { buildPreviewHtml } from '../lib/previewHtml';
 import { displayName, getSessionUser, supabase } from '../lib/supabase';
 import { loadWork, loadWorks, saveWorkLocally, syncWork } from '../lib/works';
@@ -517,116 +518,98 @@ function WorkspaceSession({ id, owner, work, initialState }) {
       });
 
       try {
-        const res = await fetch('/api/generate/stream', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: modelId,
-            history: recentRequests(requests),
-            currentHtml: existingHtml || undefined,
-            resumeDraft: resume?.html,
-            prompt: trimmed,
-          }),
-          signal: controller.signal,
-        });
-        if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
-
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
         let receivedDelta = Boolean(resume?.html);
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
+        const events = readGenerationEvents({
+          model: modelId,
+          history: recentRequests(requests),
+          currentHtml: existingHtml || undefined,
+          resumeDraft: resume?.html || undefined,
+          prompt: trimmed,
+        }, controller.signal, () => {
+          if (validatedHtml) throw new Error('The review connection ended after Preview was ready.');
+          const draft = checkpointDraft();
+          if (!draft?.html) raw = '';
+          receivedDelta = Boolean(raw);
+          reviewedHtml = undefined;
+          completed = false;
+          const activity = { ...agentActivity, build: {
+            status: 'retry', detail: 'Connection interrupted. Reconnecting automatically.',
+          } };
+          agentActivity = activity;
+          updateTurn((turn) => ({ ...turn, agentActivity: activity }));
+          return { model: 'auto-free', resumeDraft: draft?.html || undefined };
+        });
+        for await (const event of events) {
           if (abortRef.current !== controller) return;
           controller.signal.throwIfAborted();
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop();
-
-          for (const line of lines) {
-            const t = line.trim();
-            if (!t.startsWith('data:')) continue;
-            const payload = t.slice(5).trim();
-            if (!payload || payload === '[DONE]') continue;
-            let event;
-            try {
-              event = JSON.parse(payload);
-            } catch {
-              continue;
+          if (event.type === 'agent') {
+            const activity = { ...agentActivity, [event.agent]: event };
+            agentActivity = activity;
+            updateTurn((turn) => ({ ...turn, agentActivity: activity }));
+          } else if (event.type === 'provider_try') {
+            setTryingProvider(event.provider || '');
+          } else if (event.type === 'thinking_delta') {
+            thinkingText += event.text || '';
+            updateTurn((turn) => ({ ...turn, thinkingText }));
+          } else if (event.type === 'design') {
+            latestDesign = event.design;
+            if (!existingHtml) {
+              setActiveDesign(event.design);
+              setContextChip(event.design.brandName || '');
+              setSelectedBoard('design');
+              fitBoards(['design']);
             }
-
-            if (event.type === 'agent') {
-              const activity = { ...agentActivity, [event.agent]: event };
-              agentActivity = activity;
-              updateTurn((turn) => ({ ...turn, agentActivity: activity }));
-            } else if (event.type === 'provider_try') {
-              setTryingProvider(event.provider || '');
-            } else if (event.type === 'thinking_delta') {
-              thinkingText += event.text || '';
-              updateTurn((turn) => ({ ...turn, thinkingText }));
-            } else if (event.type === 'design') {
-              latestDesign = event.design;
-              if (!existingHtml) {
-                setActiveDesign(event.design);
-                setContextChip(event.design.brandName || '');
-                setSelectedBoard('design');
-                fitBoards(['design']);
-              }
-              updateTurn((turn) => ({
-                ...turn,
-                design: event.design,
-                provider: event.provider || turn.provider,
-              }));
-            } else if (event.type === 'meta') {
-              if (!existingHtml && typeof event.resumeFrom === 'number' && receivedDelta) {
-                if (codeTimer !== null) clearTimeout(codeTimer);
-                codeTimer = null;
-                const resumeFrom = event.resumeFrom || 0;
-                receivedDelta = false;
-                raw = raw.slice(0, resumeFrom);
-                setDisplayedCode(cleanLiveHtml(raw));
-              }
-              latestProvider = event.provider;
-              setUsedProvider(latestProvider);
-              setTryingProvider('');
-              setCodingStarted(true);
-              if (!existingHtml && !event.resumeFrom) {
-                setSelectedBoard('code');
-                fitBoards(['design', 'code']);
-              }
-              updateTurn((turn) => ({ ...turn, provider: event.provider }));
-            } else if (event.type === 'error') {
-              await reader.cancel().catch(() => {});
-              throw new Error(event.message || 'Generation failed');
-            } else if (event.type === 'design_review') {
-              updateTurn((turn) => ({ ...turn, reviewingDesign: true }));
-            } else if (event.type === 'preview_ready' && typeof event.html === 'string') {
-              validatedHtml = event.html;
-              validatedSummary = event.summary || 'Website ready. Code checks passed.';
+            updateTurn((turn) => ({
+              ...turn,
+              design: event.design,
+              provider: event.provider || turn.provider,
+            }));
+          } else if (event.type === 'meta') {
+            if (!existingHtml && typeof event.resumeFrom === 'number' && receivedDelta) {
               if (codeTimer !== null) clearTimeout(codeTimer);
               codeTimer = null;
-              showPreview(validatedHtml, true);
-              setPhase('reviewing');
-              reviewTimer = setTimeout(() => controller.abort(), 15000);
-              saveResult(validatedHtml, validatedSummary, skippedReviewActivity(), false);
-            } else if (event.type === 'done') {
-              clearTimeout(reviewTimer);
-              if (typeof event.html === 'string') reviewedHtml = event.html;
-              if (typeof event.summary === 'string') responseSummary = event.summary;
-              completed = !existingHtml || event.mode === 'edit';
-            } else if (event.type === 'delta') {
-              if (!receivedDelta && !existingHtml) {
-                receivedDelta = true;
-                setPhase('streaming');
-                setCodingStarted(true);
-              }
-              raw += event.text;
-              if (!existingHtml) {
-                if (Date.now() - lastDraftSave >= 650) checkpointDraft();
-                scheduleCode();
-              }
+              const resumeFrom = event.resumeFrom || 0;
+              receivedDelta = false;
+              raw = raw.slice(0, resumeFrom);
+              setDisplayedCode(cleanLiveHtml(raw));
+            }
+            latestProvider = event.provider;
+            setUsedProvider(latestProvider);
+            setTryingProvider('');
+            setCodingStarted(true);
+            if (!existingHtml && !event.resumeFrom) {
+              setSelectedBoard('code');
+              fitBoards(['design', 'code']);
+            }
+            updateTurn((turn) => ({ ...turn, provider: event.provider }));
+          } else if (event.type === 'error') {
+            throw new Error(event.message || 'Generation failed');
+          } else if (event.type === 'design_review') {
+            updateTurn((turn) => ({ ...turn, reviewingDesign: true }));
+          } else if (event.type === 'preview_ready' && typeof event.html === 'string') {
+            validatedHtml = event.html;
+            validatedSummary = event.summary || 'Website ready. Code checks passed.';
+            if (codeTimer !== null) clearTimeout(codeTimer);
+            codeTimer = null;
+            showPreview(validatedHtml, true);
+            setPhase('reviewing');
+            reviewTimer = setTimeout(() => controller.abort(), 15000);
+            saveResult(validatedHtml, validatedSummary, skippedReviewActivity(), false);
+          } else if (event.type === 'done') {
+            clearTimeout(reviewTimer);
+            if (typeof event.html === 'string') reviewedHtml = event.html;
+            if (typeof event.summary === 'string') responseSummary = event.summary;
+            completed = !existingHtml || event.mode === 'edit';
+          } else if (event.type === 'delta') {
+            if (!receivedDelta && !existingHtml) {
+              receivedDelta = true;
+              setPhase('streaming');
+              setCodingStarted(true);
+            }
+            raw += event.text;
+            if (!existingHtml) {
+              if (Date.now() - lastDraftSave >= 650) checkpointDraft();
+              scheduleCode();
             }
           }
         }
@@ -663,8 +646,8 @@ function WorkspaceSession({ id, owner, work, initialState }) {
           clearDraft();
           return;
         }
-        const draft = checkpointDraft();
-        if (draft) setPausedDraft(draft);
+        const draft = checkpointDraft() || { html: '', prompt: trimmed, model: modelId, inMemory: true };
+        setPausedDraft(draft);
         setActiveDesign(previousDesign || draft?.design || null);
         setContextChip(previousDesign?.brandName || draft?.design?.brandName || '');
         const retainedCode = existingHtml || cleanLiveHtml(raw);
@@ -1187,9 +1170,9 @@ function WorkspaceSession({ id, owner, work, initialState }) {
 
             {pausedDraft && !isGenerating && (
               <div className="ws-artifact-pill">
-                <span>{pausedDraft.inMemory ? 'Draft ready to resume in this tab' : 'Draft saved on this device'}</span>
+                <span>{!pausedDraft.html ? 'Request ready to retry' : pausedDraft.inMemory ? 'Draft ready to resume in this tab' : 'Draft saved on this device'}</span>
                 <button type="button" className="ws-artifact-pill__btn" onClick={() => handleSend(pausedDraft.prompt)}>
-                  Resume
+                  {pausedDraft.html ? 'Resume' : 'Retry'}
                 </button>
                 <button type="button" className="ws-artifact-pill__btn" onClick={() => handleSend(pausedDraft.prompt, true)}>
                   Start over
