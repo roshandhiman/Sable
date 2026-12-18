@@ -29,11 +29,22 @@ Sable commits the complete generated HTML, CSS, and JavaScript as `index.html`.
 
 ## Project showcase demo
 
-Open [SABLE locally](http://localhost:5173/app), start a new workspace, and send
-**Create a developer portfolio website**. This prompt uses the bundled Mira Chen
-portfolio. SABLE shows its design system after about five seconds, streams the
-full HTML source into the Code card over about one minute, then opens
-Preview. The filter buttons and case notes work in the preview.
+Start a fresh workspace on [SABLE locally](http://localhost:5173/app) for each
+recording. These prompts use complete bundled projects, so their demos work
+without a model request:
 
-The starter runs without a model request. A follow-up requesting a new feature
-can use the selected model to edit the page.
+| Prompt | Interaction to record |
+| --- | --- |
+| Create a developer portfolio website | Filter projects by Dev tools, then expand the Relay case notes. |
+| Create a campus rides website | Find a ride, reserve a seat, and leave the ride. |
+| Create a pixel racing game | Start a race and steer with the arrow keys or onscreen controls. |
+
+The design system appears after about five seconds. The Code card streams
+complete HTML, CSS, and JavaScript lines over about 30–50 seconds before
+opening Preview.
+
+For a live model build, try **Build a one-page seed swap website from scratch
+with a working filter and a button that reserves a seed packet.** Auto tries
+GPT-OSS 20B first, with GPT-OSS 120B as the fallback. Provider failures switch
+automatically, a recoverable browser connection drop reconnects once, and
+Resume or Retry is available if the attempt cannot finish.

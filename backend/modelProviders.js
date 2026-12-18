@@ -265,7 +265,7 @@ export const localModel = { id: ollama.id, label: ollama.label }
 
 const providersById = new Map(providers.map(provider => [provider.id, provider]))
 // These routes completed the streaming HTML check. Keep the larger Groq model as the first fallback.
-const readyModelIds = ['groq-qwen', 'groq-gpt120b', 'groq-gpt20b']
+const readyModelIds = ['groq-gpt20b', 'groq-gpt120b']
 const cooldowns = new Map()
 
 function isReady(provider, unavailable) {

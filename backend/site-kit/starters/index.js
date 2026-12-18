@@ -47,15 +47,20 @@ export async function loadStarter(prompt) {
   const standard = otherWords.every(word => simpleWords.test(word))
   if (!standard && !siteIntent.test(text)) return null
 
-  if (!documents.has(entry.id)) {
-    const reading = readFile(files[entry.id], 'utf8').catch(error => {
-      documents.delete(entry.id)
-      throw error
-    })
-    documents.set(entry.id, reading)
+  const cache = process.env.NODE_ENV === 'production'
+  let reading = cache && documents.get(entry.id)
+  if (!reading) {
+    reading = readFile(files[entry.id], 'utf8')
+    if (cache) {
+      reading = reading.catch(error => {
+        documents.delete(entry.id)
+        throw error
+      })
+      documents.set(entry.id, reading)
+    }
   }
 
-  const source = await documents.get(entry.id)
+  const source = await reading
   const hackathon = /\bhackathon\b/.test(intent)
   let html = source
   if (details) {
