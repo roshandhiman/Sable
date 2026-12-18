@@ -37,6 +37,7 @@ const request = async (path, init = {}) => {
   const { url, key } = config()
   if (!url || !key) throw new Error('Publishing is not configured')
   const res = await fetch(`${url}/rest/v1/${path}`, {
+    signal: AbortSignal.timeout(10000),
     ...init,
     headers: {
       apikey: key,
