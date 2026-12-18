@@ -8,7 +8,7 @@ dotenv.config({ path: path.join(__dirname, '../.env') })
 
 import express from 'express'
 import cors from 'cors'
-import { listModels, localModel, localModelId } from './modelProviders.js'
+import { isBazaarLinkModelAvailable, listModels, localModel, localModelId, refreshBazaarLinkCatalog } from './modelProviders.js'
 import { generate, generateStream } from './ai.js'
 import { githubSession, githubLogin, githubCallback, githubLogout, githubUser, githubRepos, githubPush } from './github.js'
 import { getPublishedWork, publishWork } from './publish.js'
@@ -32,7 +32,8 @@ function allowsLocalModel(req) {
   }
 }
 
-const handleModels = (req, res) => {
+const handleModels = async (req, res) => {
+  await refreshBazaarLinkCatalog()
   const modelList = listModels()
   res.set('Cache-Control', 'no-store').json(allowsLocalModel(req) ? [...modelList, localModel] : modelList)
 }
@@ -41,6 +42,9 @@ const handleGenerate = async (req, res) => {
   const { model, history, prompt } = req.body
   if (model === localModelId && !allowsLocalModel(req)) {
     return res.status(403).json({ error: 'Ollama is available only on the local development server.' })
+  }
+  if (!await isBazaarLinkModelAvailable(model)) {
+    return res.status(400).json({ error: 'This BazaarLink model is unavailable in the current catalog.' })
   }
 
   try {
@@ -56,6 +60,9 @@ const handleGenerateStream = async (req, res) => {
   if (model === localModelId && !allowsLocalModel(req)) {
     return res.status(403).json({ error: 'Ollama is available only on the local development server.' })
   }
+  if (!await isBazaarLinkModelAvailable(model)) {
+    return res.status(400).json({ error: 'This BazaarLink model is unavailable in the current catalog.' })
+  }
 
   const controller = new AbortController()
   res.on('close', () => controller.abort())
@@ -66,6 +73,8 @@ const handleGenerateStream = async (req, res) => {
     Connection: 'keep-alive',
     'X-Accel-Buffering': 'no'
   })
+
+  res.flushHeaders()
 
   const send = (payload) => {
     if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`)
@@ -87,6 +96,13 @@ const handleGenerateStream = async (req, res) => {
 
 app.get('/models', handleModels)
 app.get('/api/models', handleModels)
+
+const localPreviews = new Set(['college-event', 'campus-rides', 'pixel-racer', 'developer-portfolio'])
+app.get('/api/preview/:id', (req, res) => {
+  if (!allowsLocalModel(req) || !localPreviews.has(req.params.id)) return res.sendStatus(404)
+  res.sendFile(path.join(__dirname, 'site-kit', 'starters', req.params.id, 'index.html'))
+})
+
 
 app.post('/generate', handleGenerate)
 app.post('/api/generate', handleGenerate)
