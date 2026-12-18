@@ -55,5 +55,145 @@
       "body": { "name": "Arial", "weight": 400 },
       "code": { "name": "Menlo", "weight": 700 }
     }
+  },
+  {
+    "id": "college-event",
+    "title": "After Class",
+    "category": "Campus event",
+    "summary": "A campus festival with track cards, a two-day schedule and on-device registration.",
+    "aesthetic": "Neo-brutalist event poster",
+    "palette": {
+      "primary": "#DCFF3F",
+      "primaryContainer": "#FFF9E8",
+      "secondary": "#FF9ECB",
+      "secondaryContainer": "#FFF9E8",
+      "tertiary": "#FF6A42",
+      "tertiaryContainer": "#171712",
+      "surface": "#FFF9E8",
+      "outline": "#FF6A42",
+      "background": "#171712",
+      "success": "#DCFF3F",
+      "error": "#F17171",
+      "canvasDark": "#17141F"
+    },
+    "fonts": {
+      "display": {
+        "name": "Arial",
+        "weight": 900
+      },
+      "body": {
+        "name": "Arial",
+        "weight": 400
+      },
+      "code": {
+        "name": "Menlo",
+        "weight": 400
+      }
+    }
+  },
+  {
+    "id": "campus-rides",
+    "title": "Loopline",
+    "category": "Campus rides",
+    "summary": "Post rides, find routes, and join or leave a seat on an on-device ride board.",
+    "aesthetic": "Dark transport dashboard",
+    "palette": {
+      "primary": "#D0FC69",
+      "primaryContainer": "#20271D",
+      "secondary": "#F6F7EE",
+      "secondaryContainer": "#20271D",
+      "tertiary": "#FFAE76",
+      "tertiaryContainer": "#131711",
+      "surface": "#20271D",
+      "outline": "#FFAE76",
+      "background": "#131711",
+      "success": "#D0FC69",
+      "error": "#F17171",
+      "canvasDark": "#17141F"
+    },
+    "fonts": {
+      "display": {
+        "name": "Arial",
+        "weight": 900
+      },
+      "body": {
+        "name": "Arial",
+        "weight": 400
+      },
+      "code": {
+        "name": "Menlo",
+        "weight": 400
+      }
+    }
+  },
+  {
+    "id": "pixel-racer",
+    "title": "Afterburn 86",
+    "category": "Pixel racer",
+    "summary": "An original perspective pixel racer with traffic, keyboard and touch controls, and a local best time.",
+    "aesthetic": "Retro arcade",
+    "palette": {
+      "primary": "#80F4CA",
+      "primaryContainer": "#1B1930",
+      "secondary": "#F5EFDC",
+      "secondaryContainer": "#1B1930",
+      "tertiary": "#FFAF8E",
+      "tertiaryContainer": "#100F19",
+      "surface": "#1B1930",
+      "outline": "#FFAF8E",
+      "background": "#100F19",
+      "success": "#80F4CA",
+      "error": "#F17171",
+      "canvasDark": "#17141F"
+    },
+    "fonts": {
+      "display": {
+        "name": "Arial",
+        "weight": 900
+      },
+      "body": {
+        "name": "Arial",
+        "weight": 400
+      },
+      "code": {
+        "name": "Menlo",
+        "weight": 400
+      }
+    }
+  },
+  {
+    "id": "developer-portfolio",
+    "title": "Mira Chen",
+    "category": "Developer portfolio",
+    "summary": "Developer portfolio with filterable projects, expandable case notes, and an About section.",
+    "aesthetic": "Editorial layout with muted greens and lilac",
+    "palette": {
+      "primary": "#DDF987",
+      "primaryContainer": "#F0F8C8",
+      "secondary": "#18342E",
+      "secondaryContainer": "#DCEBE5",
+      "tertiary": "#7A65A9",
+      "tertiaryContainer": "#E9E4F5",
+      "surface": "#FFFEF9",
+      "outline": "#CAD3C8",
+      "background": "#F7F5EF",
+      "success": "#426752",
+      "error": "#A82F39",
+      "canvasDark": "#18342E"
+    },
+    "fonts": {
+      "display": {
+        "name": "Georgia",
+        "weight": 580
+      },
+      "body": {
+        "name": "Avenir Next",
+        "weight": 400
+      },
+      "code": {
+        "name": "Menlo",
+        "weight": 650
+      }
+    }
   }
 ]
