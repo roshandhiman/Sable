@@ -678,8 +678,8 @@ async function* editPage(selectedId, history, prompt, currentHtml, research, una
 }
 
 const starterDesignDuration = 5000
-const minStarterCodeDuration = 60000
-const maxStarterCodeDuration = 120000
+const minStarterCodeDuration = 30000
+const maxStarterCodeDuration = 50000
 const targetSourceLinesPerSecond = 15
 
 async function* streamStarterDesign(starter, signal, resumed = false) {

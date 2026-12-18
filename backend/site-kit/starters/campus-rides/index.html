@@ -1,89 +1,528 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loopline — Campus rides</title>
-<style>
-:root{--bg:#131711;--panel:#20271d;--rule:#394438;--muted:#aebbaa;--paper:#f6f7ee;--green:#d0fc69;--orange:#ffae76}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--paper);font:16px/1.45 Arial,sans-serif}button,input,select{font:inherit}button{cursor:pointer;border:0}.frame{width:min(1180px,calc(100% - 36px));margin:auto}header{border-bottom:1px solid var(--rule)}.bar,.spread{display:flex;align-items:center;justify-content:space-between;gap:16px}.bar{min-height:72px}.wordmark{font:900 1.6rem Arial;letter-spacing:-.09em}.wordmark b{color:var(--green);margin-right:8px}.label{font:bold .75rem monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--green)}.cta,.pill{border-radius:6px;padding:11px 15px;background:var(--green);color:#151a11;font-weight:800}.cta:hover{background:#ecffac}.hero{padding:52px 0 42px;display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}.hero h1{font:900 clamp(3rem,7vw,6.7rem)/.86 Arial,sans-serif;letter-spacing:-.1em;margin:.18em 0}.hero h1 em{font-style:normal;color:var(--green)}.hero p,small,.muted{color:var(--muted)}.hero p{max-width:33ch}.map{position:relative;background:#252e23;border:1px solid var(--rule);border-radius:12px;overflow:hidden;min-height:250px}.map svg{width:100%;height:100%;display:block;min-height:250px}.map figcaption{position:absolute;bottom:10px;right:12px;color:#d8e4cc;font:11px monospace}.board{display:grid;grid-template-columns:245px 1fr;gap:23px;padding:25px 0 55px;border-top:1px solid var(--rule)}.side{border:1px solid var(--rule);border-radius:10px;padding:15px;align-self:start}.side h2,.feed h2{margin:0 0 14px;letter-spacing:-.055em}.side label,dialog label{display:grid;gap:5px;margin-bottom:12px}input{width:100%;background:#161a14;border:1px solid #62725b;padding:10px;color:var(--paper);border-radius:5px}button:focus-visible,input:focus-visible{outline:2px solid var(--orange);outline-offset:3px}.ride{display:grid;grid-template-columns:1fr auto;gap:18px;border:1px solid var(--rule);background:var(--panel);border-radius:10px;padding:16px;margin-bottom:10px}.route{font-size:1.16rem;line-height:1.25;margin:0 0 8px;overflow-wrap:anywhere}.route b{color:var(--green);margin:0 5px}.ride-meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.84rem}.seat{font:bold .77rem monospace;color:var(--orange);white-space:nowrap}.ride-action{display:grid;justify-items:end;gap:8px;align-content:center}.pill{background:transparent;border:1px solid var(--green);color:var(--green);min-width:88px}.pill:hover{background:var(--green);color:var(--bg)}.pill:disabled{opacity:.5;cursor:default}.status{min-height:1.5em;margin:8px 0;color:var(--green)}dialog{width:min(460px,100% - 28px);border:1px solid var(--rule);border-radius:12px;background:var(--panel);color:var(--paper);padding:21px}dialog::backdrop{background:#000a}.dialog-line{display:grid;grid-template-columns:1fr 1fr;gap:12px}.close{background:transparent;color:var(--paper);padding:5px}.empty{color:var(--muted);border:1px dashed var(--rule);padding:16px}
-@media(max-width:690px){.hero,.board{grid-template-columns:1fr;gap:16px}.hero{padding:35px 0 23px}.hero h1{font-size:clamp(3.2rem,13vw,5.2rem)}.map{min-height:185px}.map svg{min-height:185px}.side{padding:12px}.side label{margin:0}.ride{gap:9px;padding:12px}.route{font-size:1rem}.ride-meta{gap:6px}.ride-action button{padding:7px 10px}}
-</style>
-</head>
-<body>
-<header><div class="frame bar"><div class="wordmark"><b>↝</b>loopline.</div><button type="button" id="open-ride" class="cta">+ Post a ride</button></div></header>
-<main class="frame">
-<section class="hero"><div><span class="label">Campus carpool</span><h1>Same route.<br><em>Share it.</em></h1><p>Find an open seat or post where you’re headed. Plan your next trip around campus.</p></div><figure class="map"><svg viewBox="0 0 460 250" role="img" aria-label="Illustrated route from campus to the city"><defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#465540" stroke-width="1"/></pattern></defs><rect width="460" height="250" fill="url(#grid)"/><path d="M0 176L100 139l76 24 44-20 83 13 157-37M37 0l32 70 124 45 80-30 187 22M140 0l35 46-14 73 44 131M340 0l-54 58 17 100 63 92" fill="none" stroke="#687360" stroke-width="4"/><path d="M72 183l72-54 77 21 61-77 74-14" fill="none" stroke="#d0fc69" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 9"/><circle cx="72" cy="183" r="11" fill="#d0fc69"/><circle cx="356" cy="59" r="11" fill="#ffae76"/><g fill="#f6f7ee" font-family="monospace" font-size="13"><text x="53" y="213">CAMPUS</text><text x="323" y="35">CITY</text></g></svg><figcaption>Campus loop map</figcaption></figure></section>
-<section class="board" aria-label="Available rides"><aside class="side"><h2>Find a route</h2><label for="route-filter">Origin or destination</label><input id="route-filter" placeholder="e.g. Campus Gate" type="search"></aside><div class="feed"><div class="spread"><h2>Ride board</h2><small id="ride-count"></small></div><div id="rides"></div><p class="status" id="status" role="status"></p><small>Rides posted here and seat changes are saved on this device.</small></div></section>
-</main>
-<dialog id="ride-dialog"><div class="spread"><h2>Post a ride</h2><button class="close" id="close-ride" type="button" aria-label="Close">✕</button></div><form id="ride-form"><div class="dialog-line"><label>From<input name="from" maxlength="44" required></label><label>To<input name="to" maxlength="44" required></label></div><label>Driver name<input name="driver" maxlength="32" required></label><div class="dialog-line"><label>Departure<input name="time" type="time" required></label><label>Seats<input name="seats" type="number" min="1" max="8" value="2" required></label></div><button class="cta" type="submit">Post ride ↗</button></form></dialog>
-<script>
-const storageKey = 'loopline-ride-board-v1';
-const sample = [
-  {id:'r1',from:'Campus Gate',to:'Railway Station',driver:'Meera',time:'16:20',seats:2,joined:false},
-  {id:'r2',from:'Library Circle',to:'City Centre',driver:'Arjun',time:'17:10',seats:3,joined:false},
-  {id:'r3',from:'Sports Complex',to:'North Hostel',driver:'Simran',time:'18:05',seats:1,joined:false}
-];
-let rides = sample;
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (Array.isArray(saved)) rides = saved;
-} catch { /* A sandboxed preview can still keep changes until reload. */ }
-const feed = document.getElementById('rides');
-const status = document.getElementById('status');
-const filter = document.getElementById('route-filter');
-const dialog = document.getElementById('ride-dialog');
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-function save(message) {
-  try { localStorage.setItem(storageKey, JSON.stringify(rides)); }
-  catch { message += ' Saved for this preview only.'; }
-  status.textContent = message;
-  render();
-}
-function render() {
-  const query = filter.value.trim().toLowerCase();
-  const results = rides.filter(ride => (ride.from + ' ' + ride.to).toLowerCase().includes(query));
-  document.getElementById('ride-count').textContent = results.length + (results.length === 1 ? ' ride' : ' rides');
-  feed.replaceChildren();
-  for (const ride of results) {
-    const card = element('article', 'ride');
-    const body = element('div', '');
-    const route = element('h3', 'route');
-    route.append(document.createTextNode(ride.from), element('b', '', '→'), document.createTextNode(ride.to));
-    const meta = element('div', 'ride-meta');
-    meta.append(element('span', '', ride.driver), element('span', '', 'Depart ' + ride.time));
-    body.append(route, meta);
-    const actions = element('div', 'ride-action');
-    const button = element('button', 'pill', ride.joined ? 'Leave' : ride.seats ? 'Join' : 'Full');
-    button.disabled = !ride.joined && ride.seats <= 0;
-    button.addEventListener('click', () => {
-      if (!ride.joined && ride.seats <= 0) return;
-      ride.seats += ride.joined ? 1 : -1;
-      ride.joined = !ride.joined;
-      save(ride.joined ? 'Seat saved on this device.' : 'Seat released.');
-    });
-    actions.append(element('span', 'seat', ride.seats + ' open'), button);
-    card.append(body, actions);
-    feed.append(card);
-  }
-  if (!results.length) feed.append(element('p', 'empty', 'No rides match this route.'));
-}
-filter.addEventListener('input', render);
-document.getElementById('open-ride').addEventListener('click', () => dialog.showModal());
-document.getElementById('close-ride').addEventListener('click', () => dialog.close());
-document.getElementById('ride-form').addEventListener('submit', event => {
-  event.preventDefault();
-  const data = new FormData(event.currentTarget);
-  const from = String(data.get('from')).trim(), to = String(data.get('to')).trim(), driver = String(data.get('driver')).trim();
-  if (!from || !to || !driver) return;
-  rides.unshift({id:Date.now().toString(36), from, to, driver, time:data.get('time'), seats:Number(data.get('seats')), joined:false});
-  filter.value = '';
-  save('Ride posted on this device.');
-  event.currentTarget.reset();
-  dialog.close();
-});
-render();
-</script></body></html>
+  <head>
+    <meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <title>Loopline — Campus rides</title>
+    <style>
+      :root {
+        --bg: #131711;
+        --panel: #20271d;
+        --rule: #394438;
+        --muted: #aebbaa;
+        --paper: #f6f7ee;
+        --green: #d0fc69;
+        --orange: #ffae76;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--paper);
+        font:
+          16px/1.45 Arial,
+          sans-serif;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        border: 0;
+      }
+      .frame {
+        width: min(1180px, calc(100% - 36px));
+        margin: auto;
+      }
+      header {
+        border-bottom: 1px solid var(--rule);
+      }
+      .bar,
+      .spread {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .bar {
+        min-height: 72px;
+      }
+      .wordmark {
+        font: 900 1.6rem Arial;
+        letter-spacing: -0.09em;
+      }
+      .wordmark b {
+        color: var(--green);
+        margin-right: 8px;
+      }
+      .label {
+        font: bold 0.75rem monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--green);
+      }
+      .cta,
+      .pill {
+        border-radius: 6px;
+        padding: 11px 15px;
+        background: var(--green);
+        color: #151a11;
+        font-weight: 800;
+      }
+      .cta:hover {
+        background: #ecffac;
+      }
+      .hero {
+        padding: 52px 0 42px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+        align-items: center;
+      }
+      .hero h1 {
+        font:
+          900 clamp(3rem, 7vw, 6.7rem) / 0.86 Arial,
+          sans-serif;
+        letter-spacing: -0.1em;
+        margin: 0.18em 0;
+      }
+      .hero h1 em {
+        font-style: normal;
+        color: var(--green);
+      }
+      .hero p,
+      small,
+      .muted {
+        color: var(--muted);
+      }
+      .hero p {
+        max-width: 33ch;
+      }
+      .map {
+        position: relative;
+        background: #252e23;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        overflow: hidden;
+        min-height: 250px;
+      }
+      .map svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+        min-height: 250px;
+      }
+      .map figcaption {
+        position: absolute;
+        bottom: 10px;
+        right: 12px;
+        color: #d8e4cc;
+        font: 11px monospace;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: 245px 1fr;
+        gap: 23px;
+        padding: 25px 0 55px;
+        border-top: 1px solid var(--rule);
+      }
+      .side {
+        border: 1px solid var(--rule);
+        border-radius: 10px;
+        padding: 15px;
+        align-self: start;
+      }
+      .side h2,
+      .feed h2 {
+        margin: 0 0 14px;
+        letter-spacing: -0.055em;
+      }
+      .side label,
+      dialog label {
+        display: grid;
+        gap: 5px;
+        margin-bottom: 12px;
+      }
+      input {
+        width: 100%;
+        background: #161a14;
+        border: 1px solid #62725b;
+        padding: 10px;
+        color: var(--paper);
+        border-radius: 5px;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--orange);
+        outline-offset: 3px;
+      }
+      .ride {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 18px;
+        border: 1px solid var(--rule);
+        background: var(--panel);
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 10px;
+      }
+      .route {
+        font-size: 1.16rem;
+        line-height: 1.25;
+        margin: 0 0 8px;
+        overflow-wrap: anywhere;
+      }
+      .route b {
+        color: var(--green);
+        margin: 0 5px;
+      }
+      .ride-meta {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        color: var(--muted);
+        font-size: 0.84rem;
+      }
+      .seat {
+        font: bold 0.77rem monospace;
+        color: var(--orange);
+        white-space: nowrap;
+      }
+      .ride-action {
+        display: grid;
+        justify-items: end;
+        gap: 8px;
+        align-content: center;
+      }
+      .pill {
+        background: transparent;
+        border: 1px solid var(--green);
+        color: var(--green);
+        min-width: 88px;
+      }
+      .pill:hover {
+        background: var(--green);
+        color: var(--bg);
+      }
+      .pill:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .status {
+        min-height: 1.5em;
+        margin: 8px 0;
+        color: var(--green);
+      }
+      dialog {
+        width: min(460px, 100% - 28px);
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        background: var(--panel);
+        color: var(--paper);
+        padding: 21px;
+      }
+      dialog::backdrop {
+        background: #000a;
+      }
+      .dialog-line {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .close {
+        background: transparent;
+        color: var(--paper);
+        padding: 5px;
+      }
+      .empty {
+        color: var(--muted);
+        border: 1px dashed var(--rule);
+        padding: 16px;
+      }
+      @media (max-width: 690px) {
+        .hero,
+        .board {
+          grid-template-columns: 1fr;
+          gap: 16px;
+        }
+        .hero {
+          padding: 35px 0 23px;
+        }
+        .hero h1 {
+          font-size: clamp(3.2rem, 13vw, 5.2rem);
+        }
+        .map {
+          min-height: 185px;
+        }
+        .map svg {
+          min-height: 185px;
+        }
+        .side {
+          padding: 12px;
+        }
+        .side label {
+          margin: 0;
+        }
+        .ride {
+          gap: 9px;
+          padding: 12px;
+        }
+        .route {
+          font-size: 1rem;
+        }
+        .ride-meta {
+          gap: 6px;
+        }
+        .ride-action button {
+          padding: 7px 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header
+      ><div class="frame bar"
+        ><div class="wordmark"><b>↝</b>loopline.</div
+        ><button type="button" id="open-ride" class="cta"
+          >+ Post a ride</button
+        ></div
+      ></header
+    >
+    <main class="frame">
+      <section class="hero"
+        ><div
+          ><span class="label">Campus carpool</span
+          ><h1>Same route.<br /><em>Share it.</em></h1
+          ><p
+            >Find an open seat or post where you’re headed. Plan your next trip
+            around campus.</p
+          ></div
+        ><figure class="map"
+          ><svg
+            viewBox="0 0 460 250"
+            role="img"
+            aria-label="Illustrated route from campus to the city"
+          >
+            <defs>
+              <pattern
+                id="grid"
+                width="24"
+                height="24"
+                patternUnits="userSpaceOnUse"
+              >
+                <path
+                  d="M24 0H0V24"
+                  fill="none"
+                  stroke="#465540"
+                  stroke-width="1"
+                />
+              </pattern>
+            </defs>
+            <rect width="460" height="250" fill="url(#grid)" />
+            <path
+              d="M0 176L100 139l76 24 44-20 83 13 157-37M37 0l32 70 124 45 80-30 187 22M140 0l35 46-14 73 44 131M340 0l-54 58 17 100 63 92"
+              fill="none"
+              stroke="#687360"
+              stroke-width="4"
+            />
+            <path
+              d="M72 183l72-54 77 21 61-77 74-14"
+              fill="none"
+              stroke="#d0fc69"
+              stroke-width="5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-dasharray="8 9"
+            />
+            <circle cx="72" cy="183" r="11" fill="#d0fc69" />
+            <circle cx="356" cy="59" r="11" fill="#ffae76" />
+            <g fill="#f6f7ee" font-family="monospace" font-size="13">
+              <text x="53" y="213">CAMPUS</text>
+              <text x="323" y="35">CITY</text>
+            </g></svg
+          ><figcaption>Campus loop map</figcaption></figure
+        ></section
+      >
+      <section class="board" aria-label="Available rides"
+        ><aside class="side"
+          ><h2>Find a route</h2
+          ><label for="route-filter">Origin or destination</label
+          ><input
+            id="route-filter"
+            placeholder="e.g. Campus Gate"
+            type="search" /></aside
+        ><div class="feed"
+          ><div class="spread"
+            ><h2>Ride board</h2><small id="ride-count"></small></div
+          ><div id="rides"></div><p class="status" id="status" role="status"></p
+          ><small
+            >Rides posted here and seat changes are saved on this device.</small
+          ></div
+        ></section
+      >
+    </main>
+    <dialog id="ride-dialog"
+      ><div class="spread"
+        ><h2>Post a ride</h2
+        ><button class="close" id="close-ride" type="button" aria-label="Close"
+          >✕</button
+        ></div
+      ><form id="ride-form"
+        ><div class="dialog-line"
+          ><label>From<input name="from" maxlength="44" required /></label
+          ><label>To<input name="to" maxlength="44" required /></label></div
+        ><label
+          >Driver name<input name="driver" maxlength="32" required /></label
+        ><div class="dialog-line"
+          ><label>Departure<input name="time" type="time" required /></label
+          ><label
+            >Seats<input
+              name="seats"
+              type="number"
+              min="1"
+              max="8"
+              value="2"
+              required /></label></div
+        ><button class="cta" type="submit">Post ride ↗</button></form
+      ></dialog
+    >
+    <script>
+      const storageKey = "loopline-ride-board-v1";
+      const sample = [
+        {
+          id: "r1",
+          from: "Campus Gate",
+          to: "Railway Station",
+          driver: "Meera",
+          time: "16:20",
+          seats: 2,
+          joined: false,
+        },
+        {
+          id: "r2",
+          from: "Library Circle",
+          to: "City Centre",
+          driver: "Arjun",
+          time: "17:10",
+          seats: 3,
+          joined: false,
+        },
+        {
+          id: "r3",
+          from: "Sports Complex",
+          to: "North Hostel",
+          driver: "Simran",
+          time: "18:05",
+          seats: 1,
+          joined: false,
+        },
+      ];
+      let rides = sample;
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        if (Array.isArray(saved)) rides = saved;
+      } catch {
+        /* A sandboxed preview can still keep changes until reload. */
+      }
+      const feed = document.getElementById("rides");
+      const status = document.getElementById("status");
+      const filter = document.getElementById("route-filter");
+      const dialog = document.getElementById("ride-dialog");
+      function element(tag, className, text) {
+        const node = document.createElement(tag);
+        node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+      function save(message) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(rides));
+        } catch {
+          message += " Saved for this preview only.";
+        }
+        status.textContent = message;
+        render();
+      }
+      function render() {
+        const query = filter.value.trim().toLowerCase();
+        const results = rides.filter((ride) =>
+          (ride.from + " " + ride.to).toLowerCase().includes(query),
+        );
+        document.getElementById("ride-count").textContent =
+          results.length + (results.length === 1 ? " ride" : " rides");
+        feed.replaceChildren();
+        for (const ride of results) {
+          const card = element("article", "ride");
+          const body = element("div", "");
+          const route = element("h3", "route");
+          route.append(
+            document.createTextNode(ride.from),
+            element("b", "", "→"),
+            document.createTextNode(ride.to),
+          );
+          const meta = element("div", "ride-meta");
+          meta.append(
+            element("span", "", ride.driver),
+            element("span", "", "Depart " + ride.time),
+          );
+          body.append(route, meta);
+          const actions = element("div", "ride-action");
+          const button = element(
+            "button",
+            "pill",
+            ride.joined ? "Leave" : ride.seats ? "Join" : "Full",
+          );
+          button.disabled = !ride.joined && ride.seats <= 0;
+          button.addEventListener("click", () => {
+            if (!ride.joined && ride.seats <= 0) return;
+            ride.seats += ride.joined ? 1 : -1;
+            ride.joined = !ride.joined;
+            save(ride.joined ? "Seat saved on this device." : "Seat released.");
+          });
+          actions.append(element("span", "seat", ride.seats + " open"), button);
+          card.append(body, actions);
+          feed.append(card);
+        }
+        if (!results.length)
+          feed.append(element("p", "empty", "No rides match this route."));
+      }
+      filter.addEventListener("input", render);
+      document
+        .getElementById("open-ride")
+        .addEventListener("click", () => dialog.showModal());
+      document
+        .getElementById("close-ride")
+        .addEventListener("click", () => dialog.close());
+      document
+        .getElementById("ride-form")
+        .addEventListener("submit", (event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const from = String(data.get("from")).trim(),
+            to = String(data.get("to")).trim(),
+            driver = String(data.get("driver")).trim();
+          if (!from || !to || !driver) return;
+          rides.unshift({
+            id: Date.now().toString(36),
+            from,
+            to,
+            driver,
+            time: data.get("time"),
+            seats: Number(data.get("seats")),
+            joined: false,
+          });
+          filter.value = "";
+          save("Ride posted on this device.");
+          event.currentTarget.reset();
+          dialog.close();
+        });
+      render();
+    </script></body
+  ></html
+>
