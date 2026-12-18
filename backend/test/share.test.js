@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { lookupPublishedWork } from '../publish.js'
+import { lookupPublishedWork, publishWork } from '../publish.js'
 
 process.env.PUBLISH_SUPABASE_URL = 'https://storage.example'
 process.env.PUBLISH_SUPABASE_SERVICE_ROLE_KEY = 'test-only'
@@ -38,4 +38,16 @@ test('returns the older valid link for an exact match and misses edits', async t
   assert.equal(res.body.url, 'https://sable.example/deployed/menu-aaaaaaaa')
   await lookupPublishedWork({ body: { digest: '0'.repeat(64), title: 'Menu' } }, res)
   assert.equal(res.body.url, null)
+})
+
+test('a repeat publish does not create another database row', async t => {
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    requests.push(options.method || 'GET')
+    return Response.json(rows)
+  })
+  const res = response()
+  await publishWork({ hostname: 'sable.example', body: { html } }, res)
+  assert.equal(res.body.slug, 'menu-aaaaaaaa')
+  assert.equal(requests.includes('POST'), false)
 })
