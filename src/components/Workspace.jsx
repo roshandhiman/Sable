@@ -1611,6 +1611,9 @@ function WorkspaceSession({ id, owner, work, initialState }) {
 
       {shareOpen && (
         <ShareModal
+          key={id + '-' + versionIndex}
+          projectId={id}
+          owner={owner}
           title={projectTitle}
           html={fullCode}
           onClose={() => setShareOpen(false)}
