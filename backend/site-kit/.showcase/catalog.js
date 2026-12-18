@@ -4,6 +4,7 @@ const entries = [
   {
     id: 'avinya',
     file: new URL('./collection/avinya/index.html', import.meta.url),
+    fullBrief: new URL('./prompts/avinya.txt', import.meta.url),
     title: 'AVINYA 5.0',
     prompt: 'Build the AVINYA 5.0 showcase website with event details, venue, eligibility, and prizes.',
     summary: 'Showcase hours, venue, eligibility, and prizes from the event notice.',
@@ -12,8 +13,21 @@ const entries = [
     font: 'Georgia'
   },
   {
+    id: 'pixel-run',
+    file: new URL('./collection/pixel-run/index.html', import.meta.url),
+    fullBrief: new URL('./prompts/pixel-run.txt', import.meta.url),
+    title: 'Super Pixel Run',
+    prompt: 'Build Super Pixel Run with three stages, WASD, arrows, Space and background music.',
+    aliases: ['create mario game', 'make a mario game', 'build a mario game', 'create a mario game', 'Super Pixel Run'],
+    summary: 'Jump across three worlds, collect coins and reach the flag.',
+    aesthetic: 'Sunlit pixel arcade',
+    colors: ['#E52521', '#FBD000', '#43B047', '#FFFFFF', '#93C5FD', '#020617'],
+    font: 'Bricolage Grotesque'
+  },
+  {
     id: 'platformer',
     file: new URL('./collection/platformer/index.html', import.meta.url),
+    fullBrief: new URL('./prompts/platformer.txt', import.meta.url),
     title: 'Moonseed Run',
     prompt: 'Create Moonseed Run, an original pixel platformer with keyboard controls and background music.',
     summary: 'Collect five seeds across moon terraces and activate the beacon.',
@@ -24,6 +38,7 @@ const entries = [
   {
     id: 'rps',
     file: new URL('./collection/rps/index.html', import.meta.url),
+    fullBrief: new URL('./prompts/rps.txt', import.meta.url),
     title: 'Triad Arcade',
     prompt: 'Build Triad Arcade, a pixel rock paper scissors game with scoring and music.',
     summary: 'First-to-five rock paper scissors with pixel sprites and original music.',
@@ -34,6 +49,7 @@ const entries = [
   {
     id: 'dev-day',
     file: new URL('./collection/dev-day/index.html', import.meta.url),
+    fullBrief: new URL('./prompts/dev-day.txt', import.meta.url),
     title: 'Developer Day',
     prompt: 'Design a Google Developer Day event concept with a saveable single page agenda.',
     summary: 'A developer event concept with a sample schedule and session planner.',
@@ -44,6 +60,7 @@ const entries = [
   {
     id: 'wedding',
     file: new URL('./collection/wedding/index.html', import.meta.url),
+    fullBrief: new URL('./prompts/wedding.txt', import.meta.url),
     title: 'Mira & Dev',
     prompt: 'Create a mobile wedding invitation for Mira and Dev with music and RSVP.',
     summary: 'A mobile-first invitation with original music and a device-local RSVP.',
@@ -54,6 +71,7 @@ const entries = [
   {
     id: 'nightshift',
     file: new URL('./collection/nightshift/index.html', import.meta.url),
+    fullBrief: new URL('./prompts/nightshift.txt', import.meta.url),
     title: 'Nightshift',
     prompt: 'Create a dark Nightshift clothing store with product filters, sizes, and shopping bag.',
     summary: 'A dark clothing catalog with search, sizes, a bag, and demo checkout.',
@@ -64,6 +82,7 @@ const entries = [
   {
     id: 'lost-found',
     file: new URL('./collection/lost-found/index.html', import.meta.url),
+    fullBrief: new URL('./prompts/lost-found.txt', import.meta.url),
     title: 'Found It',
     prompt: 'Build Found It, a campus lost and found website with searchable item reports.',
     summary: 'Browse, post, and resolve campus item reports with device-local storage.',
@@ -77,7 +96,11 @@ function normalizePrompt(prompt) {
   return String(prompt || '').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ') || ''
 }
 
-const byPrompt = new Map(entries.map(entry => [normalizePrompt(entry.prompt), entry]))
+const promptAliases = await Promise.all(entries.map(async entry => {
+  const brief = await readFile(entry.fullBrief, 'utf8')
+  return [entry.prompt, brief, ...(entry.aliases || [])].map(prompt => [normalizePrompt(prompt), entry])
+}))
+const byPrompt = new Map(promptAliases.flat())
 const byId = new Map(entries.map(entry => [entry.id, entry]))
 
 export function showcaseFile(id) {
@@ -92,7 +115,6 @@ export async function loadShowcase(prompt) {
     html: await readFile(entry.file, 'utf8'),
     title: entry.title,
     standard: true,
-    showcase: true,
     design: {
       brandName: entry.title,
       aesthetic: entry.aesthetic,

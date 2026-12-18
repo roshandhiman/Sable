@@ -7,6 +7,7 @@ validation. These are prepared showcase projects that run without provider quota
 | Project | Prompt | Interaction to record |
 | --- | --- | --- |
 | AVINYA 5.0 | Build the AVINYA 5.0 showcase website with event details, venue, eligibility, and prizes. | Expand the participation details or open the calendar link. |
+| Super Pixel Run | Build Super Pixel Run with three stages, WASD, arrows, Space and background music. | Start with Space, move with A/D or arrow keys, jump with W, fast drop with S. |
 | Moonseed Run | Create Moonseed Run, an original pixel platformer with keyboard controls and background music. | Enable the soundtrack, click the game, collect the first seed. |
 | Triad Arcade | Build Triad Arcade, a pixel rock paper scissors game with scoring and music. | Enable the soundtrack and play to five. |
 | Developer Day | Design a Google Developer Day event concept with a saveable single page agenda. | Save a session, then remove it from the plan. |
@@ -18,4 +19,4 @@ AVINYA uses the supplied Code2Chill notice and poster. The event runs
 10 AM–4 PM IST. The notice separately lists Einstein Hall from 9 AM–4 PM.
 The other sites use sample content. Purchases, RSVP responses, and lost-and-found
 reports are local interactions. Developer Day is an independent event concept.
-The two pixel games use original art, rules, and synthesized soundtracks.
+The pixel games use original art, rules, and synthesized soundtracks.
