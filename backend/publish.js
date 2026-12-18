@@ -104,6 +104,9 @@ export const publishWork = async (req, res) => {
   if (!html) return res.status(400).json({ error: 'Nothing to publish' })
   try {
     const origin = publicOrigin()
+    const digest = contentId(String(html))
+    const existing = await findPublished(digest, title).catch(() => null)
+    if (existing) return res.json(publicLink(existing))
     let slug
     if (!process.env.VERCEL && localPublishHosts.has(req.hostname)) {
       slug = await publishOnHostedSable(origin, title, String(html))
@@ -115,7 +118,8 @@ export const publishWork = async (req, res) => {
         body: JSON.stringify({ slug, html: String(html) })
       })
     }
-    res.json({ slug, url: new URL('/deployed/' + slug, origin).href })
+    recentIndex = undefined
+    res.json(publicLink(slug))
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
