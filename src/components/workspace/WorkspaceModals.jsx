@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { shareLink } from '../../lib/shareLinks';
 import { QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, Download, ExternalLink, GitBranch, Globe, X } from 'lucide-react';
@@ -119,7 +119,7 @@ export function ShareModal({ title, html, owner, projectId, onClose }) {
   const [error, setError] = useState('');
   const [link, setLink] = useState('');
   const [copied, setCopied] = useState(false);
-
+  const qr = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -143,6 +143,17 @@ export function ShareModal({ title, html, owner, projectId, onClose }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const downloadQR = () => {
+    const svg = qr.current?.querySelector('svg');
+    if (!svg) return;
+    const file = new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' });
+    const anchor = document.createElement('a');
+    anchor.href = URL.createObjectURL(file);
+    anchor.download = projectSlug(title) + '-qr.svg';
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
   };
 
   const copyLink = () => {
@@ -205,9 +216,12 @@ export function ShareModal({ title, html, owner, projectId, onClose }) {
                   <span>{copied ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
-              <figure className="ws-share-qr">
+              <figure className="ws-share-qr" ref={qr}>
                 <QRCodeSVG value={link} size={160} marginSize={4} level="M" title="QR code for the published site" />
                 <figcaption>Scan to open the live site</figcaption>
+                <button type="button" className="ws-secondary-btn" onClick={downloadQR}>
+                  <Download size={14} /> Download QR
+                </button>
               </figure>
               <a className="ws-primary-btn ws-link-btn" href={link} target="_blank" rel="noreferrer">
                 Open Live Site <ExternalLink size={14} />
