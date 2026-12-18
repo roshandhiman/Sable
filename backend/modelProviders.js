@@ -2,13 +2,17 @@ const geminiHost = 'https://generativelanguage.googleapis.com/v1beta/models'
 const openRouter = 'https://openrouter.ai/api/v1/chat/completions'
 const groq = 'https://api.groq.com/openai/v1/chat/completions'
 const sarvam = 'https://api.sarvam.ai/v2/chat/completions'
+const bazaarLinkHost = 'https://api.bazaarlink.ai/v1'
+const bazaarLinkKey = 'BAZAARLINK_API_KEY'
+const bazaarLinkPrefix = 'bazaarlink:'
 export const sarvamModelId = 'sarvam-deepseek'
+export const hmsModelId = 'hms-deepseek-flash-free'
 
 function providerError(status) {
   return Object.assign(new Error(`Provider returned HTTP ${status}.`), { status })
 }
 
-async function request(url, headers, body, signal) {
+async function request(url, headers, body, signal, readErrorCode = false) {
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
@@ -16,7 +20,17 @@ async function request(url, headers, body, signal) {
     signal
   })
   if (!response.ok) {
-    await response.body?.cancel().catch(() => {})
+    if (readErrorCode && response.status === 400) {
+      const data = await response.json().catch(() => null)
+      if (data?.error?.code === 'provider_region_unavailable') {
+        throw Object.assign(new Error('This BazaarLink model is unavailable in the key’s routing region.'), {
+          status: response.status,
+          code: 'provider_region_unavailable'
+        })
+      }
+    } else {
+      await response.body?.cancel().catch(() => {})
+    }
     throw providerError(response.status)
   }
   return response
@@ -58,12 +72,13 @@ async function* sseDeltas(res, extract, finishReason, successReason) {
 }
 
 function openaiProvider(id, label, url, keyEnv, model, options = {}) {
-  const { maxTokens = 8192, reasoning, explicitOnly } = options
+  const { maxTokens = 8192, reasoning, explicitOnly, headers, readErrorCode } = options
   const send = (messages, signal, budget, stream) => request(
     url,
-    keyEnv ? { Authorization: `Bearer ${process.env[keyEnv]}` } : {},
+    { ...(keyEnv && { Authorization: `Bearer ${process.env[keyEnv]}` }), ...headers },
     { model, messages, max_tokens: budget, stream, ...(reasoning && { reasoning }) },
-    signal
+    signal,
+    readErrorCode
   )
 
   return {
@@ -115,9 +130,9 @@ function geminiText(event) {
     .map(part => part.text).join('') || ''
 }
 
-function geminiProvider(id, label, model) {
+function geminiProvider(id, label, model, thinkingLevel) {
   const keyEnv = 'GEMINI_KEY'
-  const send = (action, messages, signal, maxTokens, thinkingLevel) => request(
+  const send = (action, messages, signal, maxTokens) => request(
     `${geminiHost}/${model}:${action}`,
     { 'x-goog-api-key': process.env[keyEnv] },
     geminiBody(messages, maxTokens, thinkingLevel),
@@ -129,7 +144,7 @@ function geminiProvider(id, label, model) {
     label,
     keyEnv,
     async fn(messages, signal, maxTokens = 2400) {
-      const response = await send('generateContent', messages, signal, maxTokens, 'LOW')
+      const response = await send('generateContent', messages, signal, maxTokens)
       const data = await response.json()
       return data.candidates?.[0]?.finishReason === 'STOP' ? geminiText(data) : ''
     },
@@ -138,21 +153,100 @@ function geminiProvider(id, label, model) {
         'streamGenerateContent?alt=sse',
         messages,
         signal,
-        maxTokens,
-        maxTokens >= 8192 ? 'MEDIUM' : 'LOW'
+        maxTokens
       )
       yield* sseDeltas(response, geminiText, event => event.candidates?.[0]?.finishReason, 'STOP')
     }
   }
 }
 
+const bazaarLinkAutoId = bazaarLinkPrefix + 'auto:free'
+
+function approvedBazaarLinkModels() {
+  return new Set((process.env.BAZAARLINK_FREE_MODELS || '').split(',')
+    .map(id => id.trim())
+    .filter(id => /^[\w./:-]{1,150}$/.test(id) && id.endsWith(':free')))
+}
+
+function bazaarLinkProvider(model, name) {
+  return openaiProvider(
+    bazaarLinkPrefix + model,
+    `${name} (BazaarLink · Free)`,
+    bazaarLinkHost + '/chat/completions',
+    bazaarLinkKey,
+    model,
+    {
+      explicitOnly: model !== 'auto:free',
+      headers: { 'X-Free-Fallback': 'false' },
+      readErrorCode: true
+    }
+  )
+}
+
+let bazaarLinkCatalog = new Map()
+let catalogFreshUntil = 0
+let catalogRequest
+
+export async function refreshBazaarLinkCatalog() {
+  const key = process.env[bazaarLinkKey]?.trim()
+  const approved = approvedBazaarLinkModels()
+  if (!key || !approved.size || Date.now() < catalogFreshUntil) return
+  if (!catalogRequest) {
+    catalogRequest = (async () => {
+      try {
+        const response = await fetch(bazaarLinkHost + '/models', {
+          headers: { Authorization: `Bearer ${key}` },
+          signal: AbortSignal.timeout(5000)
+        })
+        if (!response.ok) {
+          await response.body?.cancel().catch(() => {})
+          throw providerError(response.status)
+        }
+        const { data } = await response.json()
+        if (!Array.isArray(data)) throw new Error('Unexpected BazaarLink model catalog.')
+        const models = data.filter(model => approved.has(model?.id) &&
+          model.architecture?.input_modalities?.includes('text') &&
+          model.architecture?.output_modalities?.includes('text'))
+        bazaarLinkCatalog = new Map(models.map(model => {
+          const name = typeof model.name === 'string' ? model.name.replace(/\s*\(free\)$/i, '').trim() : ''
+          const provider = bazaarLinkProvider(model.id, name || model.id)
+          return [provider.id, provider]
+        }))
+        catalogFreshUntil = Date.now() + 5 * 60_000
+      } catch {
+        catalogFreshUntil = Date.now() + 15_000
+      } finally {
+        catalogRequest = undefined
+      }
+    })()
+  }
+  await catalogRequest
+}
+
+export function isBazaarLinkModel(id) {
+  return typeof id === 'string' && id.startsWith(bazaarLinkPrefix)
+}
+
+export async function isBazaarLinkModelAvailable(id) {
+  if (!isBazaarLinkModel(id)) return true
+  if (!process.env[bazaarLinkKey]?.trim() || !approvedBazaarLinkModels().has(id.slice(bazaarLinkPrefix.length))) return false
+  if (!bazaarLinkCatalog.has(id)) await refreshBazaarLinkCatalog()
+  return bazaarLinkCatalog.has(id)
+}
+
+const geminiLiteId = 'gemini-flash-lite'
+const retiredGeminiIds = new Set(['gemini-hydrogen', 'gemini-flash'])
+
 const providers = [
+  openaiProvider(
+    hmsModelId, 'DeepSeek V4.1 Flash (100milionseek · Free)', 'https://100milionseek.top/v1/chat/completions',
+    'HMS_API_KEY', 'deepseek-v4.1-flash-free', { explicitOnly: true }
+  ),
   openaiProvider(
     sarvamModelId, 'DeepSeek V4.1 Flash (Sarvam)', sarvam, 'SARVAM_API_KEY',
     'deepseekv4.1-flash-1017', { explicitOnly: true }
   ),
-  geminiProvider('gemini-hydrogen', 'Gemini 4 Hydrogen', 'gemini-4-hydrogen'),
-  geminiProvider('gemini-flash', 'Gemini 3.8 Flash', 'gemini-3.8-flash'),
+  geminiProvider(geminiLiteId, 'Gemini 3.5 Flash-Lite', 'gemini-3.5-flash-lite', 'MINIMAL'),
   openaiProvider(
     'openrouter-nemotron', 'Nemotron 3 Ultra 550B (Free)', openRouter, 'OPENROUTER_KEY',
     'nvidia/nemotron-3-ultra-550b-a55b:free', { maxTokens: 12288, reasoning: { effort: 'none' } }
@@ -171,31 +265,32 @@ export const localModelId = ollama.id
 export const localModel = { id: ollama.id, label: ollama.label }
 
 const providersById = new Map(providers.map(provider => [provider.id, provider]))
-const planningOrder = ['openrouter-nemotron', 'gemini-hydrogen', 'groq-gpt120b', 'gemini-flash']
+const planningOrder = [geminiLiteId, 'openrouter-nemotron', 'groq-gpt120b', bazaarLinkAutoId]
 const roleOrder = {
   plan: planningOrder,
-  build: ['gemini-hydrogen', 'gemini-flash', 'openrouter-nemotron', 'groq-gpt120b'],
+  build: [geminiLiteId, 'openrouter-nemotron', 'groq-gpt120b', bazaarLinkAutoId],
   review: planningOrder
 }
 
 export function listModels() {
-  return [
-    { id: 'auto-free', label: 'Auto (Free)' },
-    ...providers.filter(provider => !provider.explicitOnly || process.env[provider.keyEnv]?.trim())
-      .map(({ id, label }) => ({ id, label }))
-  ]
+  const models = providers.filter(provider => Boolean(process.env[provider.keyEnv]?.trim()))
+  if (process.env[bazaarLinkKey]?.trim()) models.push(...bazaarLinkCatalog.values())
+  return [{ id: 'auto-free', label: 'Auto (Free)' }, ...models.map(({ id, label }) => ({ id, label }))]
 }
 
 export function providerOrder(selectedId, role, unavailable) {
   if (selectedId === localModelId) return unavailable.has(localModelId) ? [] : [ollama]
-  const preferred = [selectedId, ...roleOrder[role]]
+  const preferred = [retiredGeminiIds.has(selectedId) ? geminiLiteId : selectedId, ...roleOrder[role]]
   const ordered = [...new Set([...preferred, ...providersById.keys()])]
-  return ordered.map(id => providersById.get(id)).filter(provider =>
-    provider && process.env[provider.keyEnv]?.trim() && !unavailable.has(provider.id) &&
+  return ordered.map(id => providersById.get(id) || bazaarLinkCatalog.get(id)).filter(provider =>
+    provider && process.env[provider.keyEnv]?.trim() && !unavailable.has(provider.id) && !unavailable.has(provider.keyEnv) &&
     (!provider.explicitOnly || provider.id === selectedId)
   )
 }
 
 export function recordProviderFailure(provider, error, unavailable) {
-  if ([401, 402, 403, 404, 429].includes(error.status)) unavailable.add(provider.id)
+  if ([401, 402].includes(error.status) && provider.keyEnv) unavailable.add(provider.keyEnv)
+
+  if ([401, 402, 403, 404, 429].includes(error.status) || error.code === 'provider_region_unavailable' ||
+      (provider.id === bazaarLinkAutoId && error.status >= 500)) unavailable.add(provider.id)
 }
